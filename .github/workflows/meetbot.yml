@@ -1,6 +1,4 @@
 name: meetbot
-# The meeting bot is its own package, so the main test run never reaches it. Its Chromium end-to-end test runs only
-# when the bot or the hub code it talks to changes.
 on:
   push:
     branches: [main]
@@ -11,7 +9,6 @@ permissions:
   contents: read
 jobs:
   meetbot:
-    # Playwright 1.60 has no Chromium for ubuntu-latest (26.04) yet. Move up with a Playwright that supports it.
     runs-on: ubuntu-24.04
     defaults:
       run:
@@ -21,7 +18,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22.18
-      - run: npm ci   # the e2e test imports the hub's own code too
+      - run: npm ci
         working-directory: .
       - run: npm ci
       - run: ../node_modules/.bin/tsc --noEmit -p .

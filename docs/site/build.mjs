@@ -1,9 +1,6 @@
-// Builds the docs site page from docs/concepts (titles in Departure Mono, served from fonts/ next to the page): one HTML file with every page, its diagram, search, keyboard nav,
-// light and dark. Usage: node docs/site/build.mjs docs/concepts <out.html>. The gh-pages branch serves it at /docs/.
 import { cpSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 const dir = process.argv[2], out = process.argv[3]
-// docs/concepts/README.md is page 00 and its links set the order. A file it does not link still shows, after them.
 const readme = readFileSync(join(dir, 'README.md'), 'utf8')
 const files = readdirSync(dir).filter(f => f.endsWith('.md') && f !== 'README.md')
 const linked = [...readme.matchAll(/\]\(([a-z0-9-]+)\.md\)/g)].map(m => m[1] + '.md').filter((f, i, a) => files.includes(f) && a.indexOf(f) === i)
@@ -30,12 +27,10 @@ html{scroll-behavior:smooth}
 body{margin:0;background:var(--paper);color:var(--ink);font:14.5px/1.8 var(--sans);-webkit-font-smoothing:antialiased}
 a{color:inherit}
 .mono{font-family:var(--mono)}
-/* header */
 @font-face{font-family:"Departure Mono";src:url("fonts/DepartureMono-Regular.woff2") format("woff2");font-display:swap}
 header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--paper) 90%,transparent);backdrop-filter:blur(8px)}
 .bar{display:grid;grid-template-columns:var(--rail) 1fr auto;align-items:center;height:64px;padding:0 36px;gap:0 56px;max-width:var(--page);margin:0 auto}
 .logo{display:flex;align-items:baseline;gap:10px;text-decoration:none}
-/* Kage's cast mark, as on the landing page: the word and its shadow */
 .cast{position:relative;display:inline-block;line-height:1;white-space:nowrap;font:400 30px "Instrument Serif","Times New Roman",serif}
 .cast .shadow{position:absolute;left:0;top:0;pointer-events:none;transform-origin:0 82%;transform:scaleY(-.55) skewX(-52deg);opacity:.35;-webkit-mask-image:linear-gradient(to bottom,transparent 5%,#000 90%);mask-image:linear-gradient(to bottom,transparent 5%,#000 90%)}
 .logo .t{font:500 11px var(--mono);color:var(--mid);letter-spacing:.08em}
@@ -47,7 +42,6 @@ header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--paper)
 .btn{font:500 12px var(--mono);background:transparent;border:1px solid var(--line);color:var(--ink);padding:7px 12px;cursor:pointer;letter-spacing:.04em}
 .btn:hover{border-color:var(--mid)}
 .btn kbd{color:var(--mid);margin-left:10px;font:inherit}
-/* the claude.dev post grid: a left rail, then one reading column that the title block shares */
 :root{--rail:300px;--col:720px;--page:calc(var(--rail) + var(--col) + 128px)}
 .grid{display:grid;grid-template-columns:var(--rail) minmax(0,var(--col));gap:0 56px;padding:0 36px;max-width:var(--page);margin:0 auto}
 .hero{padding-top:72px;padding-bottom:56px}
@@ -88,14 +82,12 @@ figcaption{display:flex;justify-content:space-between;border-top:1px solid var(-
 code{font:13px var(--mono);background:var(--code);padding:1px 5px}
 pre{background:var(--code);padding:16px;overflow:auto}
 pre code{background:none;padding:0}
-/* pager */
 .pager{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:72px}
 .pager a{border:1px solid var(--line);padding:16px 18px;text-decoration:none;transition:border-color .25s var(--ease)}
 .pager a:hover{border-color:var(--ink)}
 .pager .k{font:500 11px var(--mono);letter-spacing:.08em;color:var(--mid)}
 .pager .t{font:400 17px/1.3 var(--serif);margin-top:8px}
 .pager .next{text-align:right;grid-column:2}
-/* search */
 .scrim{position:fixed;inset:0;background:color-mix(in srgb,var(--ink) 30%,transparent);display:none;z-index:20;padding-top:12vh}
 .scrim.open{display:block}
 .palette{max-width:620px;margin:0 auto;background:var(--paper);border:1px solid var(--line);box-shadow:0 30px 80px -30px rgba(0,0,0,.4)}
@@ -156,10 +148,8 @@ function route(){const [id,h]=location.hash.slice(1).split('/');if(id!==P[cur]?.
 function onScroll(){const m=$('#main'),r=m.getBoundingClientRect(),t=Math.min(1,Math.max(0,(-r.top+64)/Math.max(1,r.height-innerHeight+64)));const b=$('#pbar');if(b){b.style.setProperty('--p',(t*100)+'%');$('#ptxt').textContent=String(Math.round(t*100)).padStart(2,'0')+'%'}
  let on=null;document.querySelectorAll('.prose h2').forEach(h=>{if(h.getBoundingClientRect().top<140)on=h.id});document.querySelectorAll('#tree a[data-h]').forEach(a=>a.classList.toggle('on',a.dataset.h===on))}
 addEventListener('scroll',onScroll,{passive:true});addEventListener('hashchange',route);
-// theme
 $('#theme').onclick=()=>{const r=document.documentElement;r.dataset.theme=dark()?'light':'dark';try{localStorage.setItem('kage-docs-theme',r.dataset.theme)}catch(e){}show(location.hash.slice(1).split('/')[0]||P[0].id)};
 try{const t=localStorage.getItem('kage-docs-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}
-// search
 const idx=P.map((p,i)=>({i,p,text:plain(p.md)}));let sel=0;
 function search(q){q=q.trim().toLowerCase();const r=q?idx.filter(x=>(x.p.title+' '+x.text).toLowerCase().includes(q)).slice(0,8):idx.slice(0,8);sel=0;
  $('#res').innerHTML=r.length?r.map((x,k)=>{const at=x.text.toLowerCase().indexOf(q);const sn=q&&at>=0?esc(x.text.slice(Math.max(0,at-50),at))+'<mark>'+esc(x.text.slice(at,at+q.length))+'</mark>'+esc(x.text.slice(at+q.length,at+q.length+70)):esc(x.text.slice(0,110));return '<a href="#'+x.p.id+'" class="'+(k?'':'sel')+'"><div class="rt"><span class="mono" style="color:var(--mid);font-size:12px;margin-right:10px">'+num(x.i)+'</span>'+x.p.title+'</div><div class="rs">'+sn+'</div></a>'}).join(''):'<div class="empty">No page mentions that.</div>'}

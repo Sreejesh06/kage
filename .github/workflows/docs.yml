@@ -1,5 +1,4 @@
 name: docs
-# Rebuilds the docs site from docs/concepts on every merge that changes it, and pushes it to gh-pages under docs/.
 on:
   push:
     branches: [main]

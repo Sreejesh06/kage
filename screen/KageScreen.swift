@@ -1,8 +1,3 @@
-// Kage Screen: records the owner's screen, or takes one picture of it, with ScreenCaptureKit (src/runtime/screen.ts).
-// It runs as its own app, so macOS asks the owner once to allow "Kage", and the hub and its sessions get
-// no screen access of their own. It takes no arguments: its one job is job.json beside the app, which only the
-// hub may write (CONFIG_NAMES in src/runtime/path-guards.ts), and it deletes that file before it starts.
-// Every line it prints is one JSON object. A recording stops on SIGINT, SIGTERM or the job's seconds.
 import AppKit
 import ApplicationServices
 import CoreGraphics
@@ -24,7 +19,6 @@ final class Recording: NSObject, SCRecordingOutputDelegate, SCStreamDelegate {
   var stream: SCStream?
   let started = Date()
   var stopping = false
-  // Saving ends with recordingOutputDidFinishRecording. If it never comes, exit so the hub is not left waiting.
   func stop() {
     if stopping { return }
     stopping = true
@@ -35,7 +29,6 @@ final class Recording: NSObject, SCRecordingOutputDelegate, SCStreamDelegate {
     emit(["state": "saved", "seconds": Int(Date().timeIntervalSince(started).rounded())]); exit(0)
   }
   func recordingOutput(_ r: SCRecordingOutput, didFailWithError e: Error) { fail("recording failed: \(e.localizedDescription)") }
-  // The owner stopped it from the menu bar, or the display went away: save what was recorded.
   func stream(_ s: SCStream, didStopWithError e: Error) { stop() }
 }
 
@@ -66,8 +59,6 @@ func run() async {
   if let z = zoom { config.sourceRect = z }
   let seen = zoom?.size ?? filter.contentRect.size
   let px = CGSize(width: seen.width * CGFloat(filter.pointPixelScale), height: seen.height * CGFloat(filter.pointPixelScale))
-  // A video fits in 1920 by 1080: full Retina size is about 19 Mbit/s, too big to send. A picture fits the hub's long
-  // side, since the model sees a large picture shrunk and would aim on a smaller one than screen_act maps from.
   let fit = job.action == "record" ? min(1, 1920 / px.width, 1080 / px.height) : zoom != nil ? 1 : min(1, (job.longSide ?? .infinity) / max(px.width, px.height))
   config.width = Int(px.width * fit) / 2 * 2
   config.height = Int(px.height * fit) / 2 * 2
@@ -108,11 +99,6 @@ func run() async {
   emit(["state": "recording", "pid": Int(getpid())])
 }
 
-// Acting on the Mac: the hub writes one JSON command per line into a FIFO only it may write (the job's fifo),
-// and every answer is one JSON line with the command's id. Kage's own cursor glides to each point first, so the
-// owner sees where it acts. macOS asks once for Accessibility, which posting input and reading controls need.
-// The hub decides what may run (src/core/desktop-act.ts); this app only refuses keys it has no code for.
-// expect is what the hub's check saw. A click or key acts only if the screen still shows it when the act lands.
 struct Expect: Decodable { let app: String; let role: String?; let label: String? }
 struct Command: Decodable {
   let id: Int; let op: String
@@ -179,7 +165,6 @@ final class Hands {
     place(at: now, animated: false)
     window.orderFrontRegardless()
   }
-  // The hub sends screen points (src/core/desktop-act.ts onScreen); CG puts the origin top left, AppKit bottom left.
   func point(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: x, y: y) }
   func place(at p: CGPoint, animated: Bool) {
     let height = NSScreen.screens.first?.frame.height ?? 0
@@ -195,7 +180,6 @@ final class Hands {
     DispatchQueue.main.sync { place(at: p, animated: true) }
     usleep(190_000)
     CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: p, mouseButton: .left)?.post(tap: .cghidEventTap)
-    // Web views (ExcalidrawZ, Electron apps) drop a click that lands with the move that brought the mouse there.
     usleep(60_000)
   }
   func pulse() {
@@ -220,13 +204,11 @@ final class Hands {
     }
     pulse()
   }
-  // One stroke through every point of the path, a dragged event about every 8 points, so a curve stays smooth.
   func drag(_ from: CGPoint, through path: [CGPoint]) {
     glide(to: from)
     CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown, mouseCursorPosition: from, mouseButton: .left)?.post(tap: .cghidEventTap)
     var last = from, length = 0.0
     for to in path { length += hypot(to.x - last.x, to.y - last.y); last = to }
-    // About 8 points a step, but never past 1000 steps, so the stroke ends well inside the hub's wait for an answer.
     let stride = max(8, length / 1000)
     last = from
     for to in path {
@@ -284,7 +266,6 @@ final class Hands {
     let label = [kAXTitleAttribute, kAXDescriptionAttribute, kAXValueAttribute, kAXHelpAttribute].lazy.compactMap { attr($0 as String) }.first { !$0.isEmpty } ?? ""
     return ["app": app, "role": attr(kAXRoleAttribute as String) ?? "", "label": String(label.prefix(200)), "pid": pid]
   }
-  // The hit is often an icon or text inside a button, with no label of its own: read up to the control that has one.
   func under(_ p: CGPoint) -> [String: Any] {
     var el: AXUIElement?
     AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(p.x), Float(p.y), &el)
@@ -298,7 +279,6 @@ final class Hands {
     }
     return seen
   }
-  // Enter or Space presses the focused control, or a dialog's default button when no control takes it.
   func focused() -> [String: Any] {
     let system = AXUIElementCreateSystemWide()
     var v: CFTypeRef?
@@ -315,8 +295,6 @@ final class Hands {
     }
     return seen
   }
-  // A click or key that lands right after the step before can race the app's redraw (a menu opening, a window
-  // coming to the front), so read until two looks agree, then compare with what the hub's check saw.
   func settled(_ look: () -> [String: Any]) -> [String: Any] {
     var last = look()
     for _ in 0..<10 {
@@ -336,7 +314,6 @@ final class Hands {
     }
     return nil
   }
-  // Keys go through the HID tap, not to one process, so system shortcuts (cmd+space, cmd+tab) still work.
   func pressKeys(_ c: Command, _ e: Expect) -> [String: Any] {
     if let why = changed(settled(focused), e) { return ["error": why] }
     if c.op == "type" { type(c.text ?? ""); return ["done": true] }
@@ -346,7 +323,6 @@ final class Hands {
   func run(_ c: Command) -> [String: Any] {
     lastCommand = Date()
     defer { lastCommand = Date() }
-    // A zero-length animation replaces a fade still running, where setting alphaValue alone may lose to it.
     DispatchQueue.main.sync { NSAnimationContext.runAnimationGroup { ctx in ctx.duration = 0; window.animator().alphaValue = 1 } }
     let p = c.x.map { point($0, c.y ?? 0) }
     switch c.op {
@@ -482,7 +458,6 @@ extension Hands {
 var hands: Hands?
 let work = DispatchQueue(label: "dev.kage.screen.act")
 
-// run() is on a background task, and windows and timers belong to the main thread.
 func startActing(_ job: Job) { DispatchQueue.main.async { startActingOnMain(job) } }
 
 func startActingOnMain(_ job: Job) {
@@ -515,9 +490,6 @@ func startActingOnMain(_ job: Job) {
       }
     }
   }
-  // Idle 4 seconds: Kage's cursor fades so it never sits on the owner's screen, and the next step brings it back.
-  // Idle 5 minutes: the work is done and the app leaves. The check runs on the queue that runs steps, so the app
-  // never leaves or fades mid-step, and the hub may resend a step it got no answer to.
   Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
     work.async {
       let idle = Date().timeIntervalSince(a.lastCommand)
@@ -527,10 +499,8 @@ func startActingOnMain(_ job: Job) {
   }
 }
 
-// ScreenCaptureKit draws its menu bar indicator with AppKit, so the main thread runs a real app loop.
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
-// A picture, or the start of a recording, that hangs (a macOS prompt, a stuck capture) ends here, not never.
 DispatchQueue.main.asyncAfter(deadline: .now() + 30) { if recording == nil && hands == nil { fail("timed out") } }
 Task { await run() }
 app.run()

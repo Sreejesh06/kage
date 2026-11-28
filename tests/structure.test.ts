@@ -92,11 +92,13 @@ test('an export is used outside its file: by another source file, or by its own 
   check('unusedExports', unused, DEBT.unusedExports)
 })
 
-test('a .ts file has no comments: names say what code does, and the why lives in the commit and the ADRs', () => {
-  const all = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '*.ts'], { cwd: root, encoding: 'utf8' }).split('\n').filter(f => f && !f.startsWith('docs/'))
-  const comment = /^\s*(\/\/|\/\*|\*)|  \/\/ /
-  const kept = /compat: remove after|@ts-/
-  const commented = all.filter(f => readFileSync(`${root}/${f}`, 'utf8').split('\n').some(l => comment.test(l) && !kept.test(l)))
+test('code has no comments: names say what code does, and the why lives in the commit and the ADRs', () => {
+  const tracked = (...globs: string[]) => execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', ...globs], { cwd: root, encoding: 'utf8' }).split('\n').filter(Boolean)
+  const slashed = tracked('*.ts', '*.js', '*.mjs', '*.swift').filter(f => !(f.startsWith('docs/') && f.endsWith('.ts')))
+  const hashed = tracked('*.sh', '.github/workflows/*.yml')
+  const comment = (f: string) => hashed.includes(f) ? /^\s*#(?!!)|\s{2,}#\s/ : /^\s*(\/\/|\/\*|\*\s|\*$)|  \/\/ /
+  const kept = /compat: remove after|@ts-|written by ks setup/
+  const commented = [...slashed, ...hashed].filter(f => readFileSync(`${root}/${f}`, 'utf8').split('\n').some(l => comment(f).test(l) && !kept.test(l)))
   check('commented', [...new Set(commented.map(f => f.includes('/') ? `${f.split('/')[0]}/` : f))], DEBT.commented)
 })
 

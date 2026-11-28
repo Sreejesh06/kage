@@ -1,6 +1,4 @@
 name: upgrade
-# The upgrade a teammate makes (#312): the previous release, an old env file, kage update --stable to this commit, then
-# kage doctor (tests/upgrade-drill.sh). kage release refuses a commit whose run here did not pass (src/core/release.ts).
 on:
   push:
     branches: [main]
@@ -20,14 +18,13 @@ jobs:
           - { name: linux, os: ubuntu-latest }
           - { name: macos-arm, os: macos-latest }
           - { name: macos-intel, os: macos-15-intel }
-          # The PATH a login service gets: no Homebrew. The drill adds node and a stand-in claude.
           - { name: macos-arm-minimal-path, os: macos-latest, path: /usr/bin:/bin:/usr/sbin:/sbin }
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0   # the previous release's tag and install.sh
+          fetch-depth: 0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22.18

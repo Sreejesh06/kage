@@ -1,6 +1,4 @@
 #!/bin/sh
-# Links your phone to Kage's WhatsApp bridge: starts WAHA's default session, shows its QR code, and waits until it works.
-# Run it after the container is up (waha/up.sh). Steps: docs/settings.md, "WhatsApp".
 set -eu
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 CONF=$(dirname "${KAGE_ENV:-$HOME/.config/kage/env}")
@@ -11,7 +9,6 @@ die() { echo "kage: $*" >&2; exit 1; }
 [ -n "$KEY" ] || die "no WAHA_API_KEY in $CONF/waha/.env. Add the waha keys to secrets.json, then run kage restart."
 
 api() { curl -sS --max-time 10 -H "X-Api-Key: $KEY" -H 'Content-Type: application/json' "$@"; }
-# One field of a JSON answer on stdin, or nothing.
 field() { node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(String(JSON.parse(s)[process.argv[1]]??""))}catch{}})' "$1"; }
 status() { api "$URL/api/sessions/default" 2>/dev/null | field status; }
 
@@ -31,7 +28,6 @@ case "$s" in
   FAILED) api -X POST "$URL/api/sessions/default/restart" >/dev/null ;;
 esac
 
-# The code changes about every 20 s, so show the newest one until the phone links (about 3 minutes at most).
 tries=0 shown=-10
 while [ $tries -lt 90 ]; do
   s=$(status)

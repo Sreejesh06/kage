@@ -1,7 +1,6 @@
 const $ = id => document.getElementById(id)
 const DEFAULT_HUB = 'http://127.0.0.1:8791'
 
-// Each state says what is wrong and the one thing that fixes it.
 const STATES = {
   connected: ['Connected', at => `Last heard from your Kage at ${new Date(at).toLocaleTimeString()}.`],
   'no-token': ['Not connected', () => 'Run kage connector on browser in a terminal. It connects this browser by itself; if it does not, run kage connector on browser --show-token and paste the token.'],
@@ -26,7 +25,6 @@ $('form').onsubmit = async e => {
   const hub = ($('hub').value.trim() || DEFAULT_HUB).replace(/\/+$/, '')
   let ok = true
   try { const u = new URL(hub); ok = u.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(u.hostname) } catch { ok = false }
-  // The hub listens on this machine only, so any other address is a typo, or a page trying to collect the token.
   if (!ok) { $('error').textContent = 'The hub address must be on this machine: http://127.0.0.1:<port>'; return }
   if (!/^\S{24,}$/.test(token)) { $('error').textContent = 'Paste the token from kage connector on browser --show-token: 48 characters, no spaces.'; return }
   $('error').textContent = ''

@@ -1,8 +1,4 @@
 #!/usr/bin/env bash
-# Rehearse a first install and setup as a new person sees it, from this checkout's working tree (uncommitted
-# changes included). Run it in a real terminal: tests/setup-rehearsal.sh
-# Everything happens in a throwaway HOME. Slack is a stand-in on 127.0.0.1 that hands out fake tokens, and
-# open, launchctl and tmux are stand-ins too, so your real Kage, its LaunchAgent and its tmux session are never touched.
 set -euo pipefail
 [[ $(uname -s) == Darwin ]] || { echo "The rehearsal stands in for launchd, so it runs on macOS only." >&2; exit 1; }
 { : </dev/tty; } 2>/dev/null || { echo "Run it in a terminal: the setup asks you questions." >&2; exit 1; }
@@ -18,23 +14,19 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# The stand-in Slack prints its port on its first line.
 node "$repo/tests/fake-slack.ts" > "$root/slack.port" &
 slack_pid=$!
 for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do [[ -s $root/slack.port ]] && break; sleep 0.1; done
 port="$(head -1 "$root/slack.port")"
 [[ -n $port ]] || { echo "The stand-in Slack did not start." >&2; exit 1; }
 
-# open: a Slack page goes to the stand-in, anything else opens as usual. KAGE_REHEARSAL_NO_BROWSER=1 opens nothing (for scripted runs).
 cat > "$shims/open" <<SH
 #!/bin/sh
 [ -n "${KAGE_REHEARSAL_NO_BROWSER:-}" ] && exit 0
 case "\$1" in https://api.slack.com/*) exec /usr/bin/open "http://127.0.0.1:$port/\${1#https://api.slack.com/}" ;; esac
 exec /usr/bin/open "\$@"
 SH
-# tmux: no session exists here, so the service never stops your real one.
 printf '#!/bin/sh\nexit 1\n' > "$shims/tmux"
-# launchctl: bootstrap starts a stand-in hub that says connected after 3 s, as the real hub writes its status line.
 cat > "$shims/launchctl" <<SH
 #!/bin/bash
 pidf="$root/hub.pid"
@@ -52,7 +44,6 @@ exit 0
 SH
 chmod +x "$shims/open" "$shims/tmux" "$shims/launchctl"
 
-# The working tree as the tarball the install line would download. A file deleted but not yet committed is left out.
 (cd "$repo" && git ls-files -z -co --exclude-standard | while IFS= read -r -d '' f; do [[ -e $f ]] && printf '%s\0' "$f"; done \
   | tar --null -T - -s ',^,kage/,' -czf "$root/kage.tar.gz")
 

@@ -1,15 +1,9 @@
 #!/usr/bin/env bash
-# Lets the OS keep the hub alive: a LaunchAgent on macOS, a systemd user unit on Linux. Both run node on hub.ts
-# at login (Linux: at boot, with linger), append its output to hub.log, and follow one rule: a non-zero exit
-# (a crash, or 75 for a self-update) restarts it within 10 s, and exit 0 (kage stop, a second hub) stays down.
-# Usage: ./service.sh on | off | start | stop | restart | running | installed | stale | kind
 set -euo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ENV_FILE="${KAGE_ENV:-$HOME/.config/kage/env}"
-# Settings come from config.json (src/cli/config.ts); nothing prints when one is unset or the file is not there yet.
 cfg() { KAGE_ENV="$ENV_FILE" node "$DIR/src/cli/config.ts" get "$1" 2>/dev/null || true; }
 NAME="$(cfg name)"; NAME="${NAME:-kage}"
-# The folder the hub starts in. hub.ts reads harness.cwd itself, so the unit no longer carries it: a different folder would forget every thread.
 WORK="$(cfg harness.cwd)"; WORK="${WORK:-${KAGE_CWD:-$HOME}}"
 LABEL="dev.kage.hub.$NAME"
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
@@ -27,7 +21,6 @@ kind() {
   esac
 }
 
-# launchd starts with a bare PATH, so the one this shell has goes in, for node, claude and tmux.
 plist_text() {
   cat <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -49,7 +42,6 @@ plist_text() {
 EOF
 }
 
-# systemd reads % as a specifier, so every % in a path is doubled.
 unit_text() {
   local p="${PATH//%/%%}" e="${ENV_FILE//%/%%}" w="${WORK//%/%%}" d="${DIR//%/%%}" n="${NODE//%/%%}" l="${LOG//%/%%}"
   cat <<EOF
@@ -77,10 +69,8 @@ stop_old_tmux() {
     tmux kill-session -t "=$NAME" && echo "Stopped the old tmux session $NAME."
   fi
 }
-# The old login item goes last, after the service is up: when it is what ran start.sh, unloading it ends this script.
 remove_old_login_item() {
   local old="$HOME/Library/LaunchAgents/dev.kage.start.plist"
-  # Only the login item of this same Kage folder: another checkout on this Mac keeps its own.
   if [[ -f $old ]] && grep -q "$DIR/start.sh" "$old"; then
     launchctl bootout "$GUI/dev.kage.start" 2>/dev/null || true
     rm -f "$old" && echo "Removed the old login item (dev.kage.start)."
@@ -90,11 +80,9 @@ remove_old_login_item() {
 on() {
   [[ "$DIR$ENV_FILE$WORK$PATH$NODE" =~ [\'\"\\\&\<\>] ]] && { echo "Move kage, its config folder or harness.cwd, and every PATH folder, to paths without quotes, backslashes, & or angle brackets." >&2; exit 1; }
   [[ -n $NODE ]] || { echo "node is not on PATH." >&2; exit 1; }
-  # Run from a pane of the old tmux session, stopping that session would end this script before the service starts.
   if [[ -n "${TMUX:-}" && "$(tmux display-message -p '#S' 2>/dev/null)" == "$NAME" ]]; then
     echo "Run this from a terminal outside the tmux session $NAME." >&2; exit 1
   fi
-  # Kage runs from its source, so its packages must match package-lock.json. npm stamps node_modules/.package-lock.json on each install.
   (cd "$DIR" && { [[ package-lock.json -ot node_modules/.package-lock.json ]] || npm ci --no-audit --no-fund --loglevel=error; }) \
     || { echo "npm ci failed: run it in $DIR and read the error." >&2; exit 1; }
   case "$(kind)" in
@@ -103,7 +91,6 @@ on() {
       mkdir -p "$(dirname "$PLIST")"
       plist_text >"$PLIST"
       launchctl bootout "$GUI/$LABEL" 2>/dev/null || true
-      # bootout returns before launchd lets go of the label, and a bootstrap in that gap fails with "5: Input/output error".
       for _ in {1..50}; do launchctl print "$GUI/$LABEL" >/dev/null 2>&1 || break; sleep 0.2; done
       launchctl bootstrap "$GUI" "$PLIST"
       echo "On: macOS keeps $NAME running and starts it at login (LaunchAgent $LABEL)."
@@ -130,7 +117,6 @@ off() {
 }
 
 installed() { [[ -f $PLIST || -f $UNIT_FILE ]]; }
-# An installed unit from before harness.cwd still pins KAGE_CWD: kage service on rewrites it (kage doctor says so).
 stale() { grep -qs KAGE_CWD "$PLIST" "$UNIT_FILE" && return 0; return 1; }
 
 running() {
@@ -141,7 +127,6 @@ running() {
   esac
 }
 
-# launchd: stop unloads the job, so it stays down until kage start or the next login.
 start() {
   installed || { echo "The service is off. Turn it on: kage service on" >&2; exit 1; }
   case "$(kind)" in
@@ -162,7 +147,6 @@ restart() {
   esac
 }
 
-# Sourced by the tests, which call plist_text and unit_text.
 [[ "${BASH_SOURCE[0]}" == "$0" ]] || return 0
 case "${1:-}" in
   on|off|start|stop|restart|running|installed|stale|kind) "$1" ;;

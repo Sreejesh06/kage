@@ -1,24 +1,16 @@
-// Injected into a page's isolated world (chrome.scripting, files: ['page.js']), where the page's own scripts cannot
-// reach. Refs live here, in a Map the page cannot see or forge, not in DOM attributes a page could copy or preset.
-// Defined once per page; later injections reuse it, so a ref stays bound to its element while the page lives.
 globalThis.__kage ??= (() => {
-  const byRef = new Map()        // ref -> WeakRef(element)
-  const refOf = new WeakMap()    // element -> ref
+  const byRef = new Map()
+  const refOf = new WeakMap()
   let next = 1
   const CORE = 'a[href], button, input, select, textarea, summary, [role=button], [role=link], [role=checkbox], [role=radio], [role=tab], [role=menuitem], [role=option], [role=switch], [role=combobox], [role=textbox], [role=searchbox], [contenteditable=""], [contenteditable=true]'
-  // Rows and items that act like buttons (an inbox list), and anything a keyboard can focus.
   const SEL = `${CORE}, [role=row], [role=gridcell], [role=listitem], [role=treeitem], [role=menuitemradio], [role=menuitemcheckbox], [tabindex="0"]`
   const pointer = el => getComputedStyle(el).cursor === 'pointer'
   const TAG_ROLE = { A: 'link', BUTTON: 'button', SELECT: 'combobox', TEXTAREA: 'textbox', SUMMARY: 'button' }
   const INPUT_ROLE = { checkbox: 'checkbox', radio: 'radio', submit: 'button', button: 'button', reset: 'button', image: 'button', range: 'slider', search: 'searchbox' }
-  // Values Kage never sees: passwords, card details, one-time codes, and fields named like tokens.
   const SECRET_AUTOCOMPLETE = /(^|\s)(cc-|one-time-code|current-password|new-password)/
   const SECRET_NAME = /otp|token|csrf|secret|cvc|cvv|card.?num|ssn|\bpin\b|passw/i
 
   const clean = s => (s ?? '').replace(/\s+/g, ' ').trim()
-  // What the owner sees while Kage acts: a ring where it clicks or types, and a pill in the corner. Styles go
-  // through the CSSOM, which a page's CSP allows, in a closed shadow root the page's CSS cannot reach. Clicks
-  // pass through it (pointer-events: none), so elementFromPoint in prepare still sees only the page.
   let mark, hideAt = 0
   const showMark = (x, y) => {
     if (!mark?.host.isConnected) {
@@ -44,9 +36,6 @@ globalThis.__kage ??= (() => {
     if (!ref) { ref = next++; refOf.set(el, ref); byRef.set(ref, new WeakRef(el)) }
     return ref
   }
-  // The box whose overflow can clip el: a fixed or absolute element skips the ancestors it escapes. Meta's
-  // dashboard draws its whole app in fixed boxes under a zero-height wrapper, so a plain parent walk hid it all.
-  // Every box that holds fixed children must be here, or a value under it leaks: a missed one is skipped, not checked.
   const holdsFixed = st => [st.transform, st.translate, st.rotate, st.scale, st.perspective, st.filter, st.backdropFilter].some(v => v && v !== 'none') ||
     /paint|layout|strict|content/.test(st.contain) || /size/.test(st.containerType) || st.contentVisibility === 'auto' ||
     /transform|translate|rotate|scale|perspective|filter|contain/.test(st.willChange)
@@ -57,7 +46,6 @@ globalThis.__kage ??= (() => {
     else if (pos === 'absolute') while (e && getComputedStyle(e).position === 'static' && !holdsFixed(getComputedStyle(e))) e = e.parentElement
     return e
   }
-  // Seen by a person: laid out, inside the page, not hidden, clipped or see-through anywhere up the tree.
   const shown = el => {
     const r = el.getBoundingClientRect()
     if (r.width < 2 || r.height < 2) return false
@@ -69,25 +57,18 @@ globalThis.__kage ??= (() => {
       if (st.clipPath && st.clipPath !== 'none') return false
       if (st.clip && st.clip !== 'auto') return false
     }
-    // An ancestor that clips its content to nothing (height: 0; overflow: hidden) hides the control too. The page
-    // edge is checked above, so the root's overflow, which belongs to the viewport, is skipped. Body's goes to the
-    // viewport too, but only while the root's own overflow is visible.
     const bodyIsRoot = getComputedStyle(doc).overflow === 'visible'
     for (let e = clipperOf(el); e && e !== doc && !(e === document.body && bodyIsRoot); e = clipperOf(e)) {
       if (getComputedStyle(e).overflow !== 'visible') { const a = e.getBoundingClientRect(); if (a.width < 2 || a.height < 2) return false }
     }
     return true
   }
-  // In the viewport, something else covers the control's center: a person cannot see what it holds.
   const covered = el => {
     const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2
     if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) return false
     const hit = document.elementFromPoint(x, y)
     return !!hit && hit !== el && !el.contains(hit) && !hit.contains(el)
   }
-  // Text CSS draws or hides (::before or ::after content, zero-size or see-through text) reads differently on
-  // screen than in the DOM, so the card flags it and the owner checks the picture of the control.
-  // The control and everything inside it, since a child span can draw or hide the words just as well.
   const styledOne = e => {
     const pseudo = ['::before', '::after'].some(p => { const c = getComputedStyle(e, p).content; return c && c !== 'none' && c !== 'normal' && c !== '""' })
     const st = getComputedStyle(e)
@@ -95,8 +76,6 @@ globalThis.__kage ??= (() => {
   }
   const styled = el => styledOne(el) || [...el.querySelectorAll('*')].slice(0, 50).some(styledOne)
   const role = el => el.getAttribute('role') || (el.tagName === 'INPUT' ? INPUT_ROLE[el.type] ?? 'textbox' : TAG_ROLE[el.tagName]) || (el.isContentEditable ? 'textbox' : 'element')
-  // The name a person reads. When an aria-label says something else, both show, so a button that reads
-  // "Delete account" but is labelled "Cancel" cannot pass for Cancel on the owner's card.
   const name = el => {
     const aria = clean(el.getAttribute('aria-label') || el.getAttribute('aria-labelledby')?.split(' ').map(id => document.getElementById(id)?.innerText ?? '').join(' '))
     const labels = clean([...(el.labels ?? [])].map(l => l.innerText).join(' '))
@@ -106,7 +85,6 @@ globalThis.__kage ??= (() => {
     return styled(el) ? `${base} (styled text: check the picture)` : base
   }
   const secret = el => el.type === 'password' || SECRET_AUTOCOMPLETE.test(el.getAttribute('autocomplete') ?? '') || SECRET_NAME.test(`${el.name ?? ''} ${el.id ?? ''}`)
-  // A value a person cannot read on screen (a secret, text drawn invisible, a field under a cover) is not shown.
   const value = (el, r) => {
     if (secret(el) || (('value' in el) && (styledOne(el) || covered(el)))) return el.value ? '(filled)' : ''
     if (el.tagName === 'SELECT') return el.selectedOptions[0]?.text ?? ''
@@ -120,7 +98,6 @@ globalThis.__kage ??= (() => {
     const d = { ref: refFor(el), role: r, name: name(el) }
     const v = value(el, r)
     if (v !== undefined) d.value = v
-    // Where a link goes, so a card for "Unsubscribe" also says which site it opens.
     if (el.tagName === 'A' && el.href) { try { d.to = new URL(el.href).hostname } catch { /* not a web address */ } }
     return d
   }
@@ -133,8 +110,6 @@ globalThis.__kage ??= (() => {
       for (const el of document.querySelectorAll('*')) {
         if (el.matches(CORE)) { if (el.type === 'hidden' || el.disabled || !shown(el)) continue }
         else {
-          // A role-less clickable div (cursor: pointer) counts when it holds text and is the outermost pointer of
-          // its group. Nothing inside a real control is listed again.
           if (!el.matches(SEL) && !(pointer(el) && !(el.parentElement && pointer(el.parentElement)) && clean(el.innerText))) continue
           if (el.parentElement?.closest(CORE) || !(clean(el.innerText) || el.getAttribute('aria-label')) || !shown(el)) continue
         }
@@ -142,13 +117,10 @@ globalThis.__kage ??= (() => {
       }
       return { title: document.title, url: location.href, elements }
     },
-    // What a ref is now, and what has focus (where a key lands), for the hub's card and its re-check.
     describe(ref) {
       const el = find(ref), f = focusedEl()
       return { url: location.href, el: el ? describe(el) : undefined, focused: f ? describe(f) : undefined }
     },
-    // Right before a click or typing, in one go: the same site and the same control as the owner approved, in view,
-    // and not covered, so the click lands on it and not on an overlay or a frame laid over it.
     prepare(ref, focus, expect) {
       if (expect && location.hostname !== expect.host) return { refused: 'the tab moved to another site' }
       const el = find(ref)
@@ -168,8 +140,6 @@ globalThis.__kage ??= (() => {
       showMark(x, y)
       return { url: location.href, x, y }
     },
-    // Before a key: the same site, and focus still on the control the owner's card named. A key with focus on
-    // nothing named (an iframe, a bare div) is refused: the owner could not see where it would land.
     keyTarget(expect) {
       if (expect && location.hostname !== expect.host) return { refused: 'the tab moved to another site' }
       const f = focusedEl(), d = f ? describe(f) : undefined
@@ -179,7 +149,6 @@ globalThis.__kage ??= (() => {
       showMark(r.left + r.width / 2, r.top + r.height / 2)
       return { url: location.href }
     },
-    // The control's box in the viewport, after scrolling it into view, so the extension can crop a picture of it.
     box(ref) {
       const el = find(ref)
       if (!el) return { refused: 'that control is no longer on the page: take a new snapshot' }

@@ -1,26 +1,16 @@
-// Runs inside the Meet tab before Meet's own code (an init script). Three jobs:
-// 1. The microphone: getUserMedia hands Meet an audio track Kage controls, so speech plays into the call.
-// 2. The ears: Meet's live captions, read from the page. A caption block keeps growing while its speaker talks
-//    and Meet revises recent words, so a line goes out only once its text has held still for SETTLE_MS.
-// 3. Everything Kage knows about Meet's page, in one place, so a Meet redesign is fixed here and nowhere else.
-//    mark() tags the control to use with data-kage, and bot.ts clicks or types there with real input events.
 (() => {
   if (window.__kage) return
   const SETTLE_MS = 1200
 
-  // Meet's captions and controls. Meet's class names change often, so roles and labels come first.
   const SEL = {
     captions: '[role="region"][aria-label*="aption" i]',
     speaker: '.NWpY1d, .KcIKyf, .zs7s8d',
     text: '.ygicle, .VbkSUe, .iTTPOb',
   }
-  // Controls by what they say, not by class: [selector, words in the label or text, in order of preference].
   const CONTROLS = {
     name: [['input[type="text"]', /your name/i]],
-    // "Switch here" and "Join here too": Meet still holds a seat for this account (a bot that did not leave).
     join: [['button', /^ask to join$/i], ['button', /^join now$/i], ['button', /^join$/i], ['button', /^switch here$/i], ['button', /^join here too$/i]],
-    noticeJoin: [['[role="dialog"] button, [role="alertdialog"] button', /^join now$/i]],   // "someone else takes notes" notice
-    // Any popup over the lobby, whatever Meet adds next: let the mic in first (Kage speaks), else close it. Never "without".
+    noticeJoin: [['[role="dialog"] button, [role="alertdialog"] button', /^join now$/i]],
     blocker: [['button', /^allow microphone/i], ['[role="dialog"] button, [role="alertdialog"] button', /^(got it|dismiss|close|ok|not now|no thanks)$/i]],
     captionsOn: [['button', /turn on captions/i]],
     chatOpen: [['button', /chat with everyone|^chat$/i]],
@@ -39,7 +29,6 @@
     }
     return false
   }
-  // Where the bot stands. The words are Meet's screens; refused and ended win over the rest, since old text lingers.
   function state() {
     const body = document.body?.innerText ?? ''
     if (/check your meeting code|can.t join this (video )?call|denied your request|weren.t allowed to join|no one responded to your request/i.test(body)) return 'refused'
@@ -48,26 +37,20 @@
     if (/asking to be let in|when someone lets you in|waiting for the host/i.test(body)) return 'waiting'
     return 'lobby'
   }
-  // How many people are in the call besides Kage, from the participant tiles. -1 when Meet shows none.
   const others = () => {
     const ids = new Set([...document.querySelectorAll('[data-participant-id]')].filter(visible).map(e => e.getAttribute('data-participant-id')))
     return ids.size ? ids.size - 1 : -1
   }
 
-  // 1. The microphone. One AudioContext for the call; say() plays a clip into it.
   const ctx = new AudioContext({ sampleRate: 48000 })
   const out = ctx.createMediaStreamDestination()
   if (navigator.mediaDevices) navigator.mediaDevices.getUserMedia = async constraints => {
-    // No real camera or mic, ever: the mic is Kage's own voice, and the camera is the drawn tile below.
     if (ctx.state !== 'running') await ctx.resume().catch(() => {})
     const tracks = []
     if (constraints?.audio) tracks.push(out.stream.getAudioTracks()[0].clone())
     if (constraints?.video) tracks.push(tile().getVideoTracks()[0].clone())
     return new MediaStream(tracks)
   }
-  // Kage's tile: its avatar beside a panel with what it heard, what it is doing, and its voice as bars.
-  // The avatar comes from the bot (face()); the status from the voice bridge (status()). Drawn on a timer,
-  // since a headless tab may never paint frames.
   const level = ctx.createAnalyser()
   level.fftSize = 256
   ctx.createMediaStreamSource(out.stream).connect(level)
@@ -97,7 +80,6 @@
       if (img) {
         g.drawImage(img, 0, 0, H, H)
         g.fillStyle = `rgba(200, 16, 16, ${Math.min(0.35, loud * 0.4)})`; g.fillRect(0, 0, H, H)
-        // The avatar's gold star, twinkling: brighter while Kage talks.
         const sx = H * 0.86, sy = H * 0.17, r = 26 + 10 * Math.sin(t / 300) + loud * 40
         const glow = g.createRadialGradient(sx, sy, 0, sx, sy, r)
         glow.addColorStop(0, 'rgba(255, 220, 120, 0.9)'); glow.addColorStop(1, 'rgba(255, 200, 80, 0)')
@@ -138,14 +120,12 @@
   }
   const hush = () => { playing?.stop(); playing = undefined }
 
-  // 2. The ears. Each caption block is tracked by its element: its speaker, its text, what was sent.
-  const blocks = new Map()   // element -> { speaker, text, at, sent }
+  const blocks = new Map()
   const textOf = el => (el?.innerText ?? el?.textContent ?? '').replace(/\s+/g, ' ').trim()
   function scan() {
     const region = document.querySelector(SEL.captions)
     if (!region) return
     for (const t of region.querySelectorAll(SEL.text)) {
-      // The speaker's name sits beside the text in the same block, a level or two up.
       let speaker = 'Someone'
       for (let el = t.parentElement, i = 0; el && el !== region && i < 4; el = el.parentElement, i++) {
         const s = el.querySelector(SEL.speaker)
@@ -157,7 +137,6 @@
       else if (b.text !== text) { b.text = text; b.speaker = speaker; b.at = Date.now() }
     }
   }
-  // Lines whose text held still: the new part only, or the whole line if Meet rewrote what was sent.
   function settled() {
     const lines = []
     for (const [el, b] of blocks) {
@@ -172,11 +151,7 @@
   }
   new MutationObserver(scan).observe(document, { subtree: true, childList: true, characterData: true })
 
-  // The text of a popup still in the way, so a failed join says what blocked it.
   const dialog = () => [...document.querySelectorAll('[role="dialog"], [role="alertdialog"]')].filter(visible).map(d => d.innerText.replace(/\s+/g, ' ').trim().slice(0, 200)).join(' | ')
-  // 4. A voice pipeline as ears and mouth (meetbot/voice-agent.ts). listen() taps every call audio track Meet plays
-  //    and hands 16 kHz PCM16 chunks to window.kageAudio. Meet never plays Kage its own voice, so there is no echo.
-  //    play() queues the pipeline's 16 kHz PCM16 into Kage's mic in order, and clear() drops it when someone cuts in.
   let tapped
   function listen() {
     if (tapped) return

@@ -1,9 +1,6 @@
 #!/usr/bin/env bash
-# The kage command. `./setup.sh setup` puts it on PATH as `kage`; `kage help` lists every command.
-# Commands live in the COMMANDS table below and in the case at the bottom; src/core/tests/cli-help.test.ts
-# checks that the two list the same names.
 set -euo pipefail
-cd "$(dirname "$(readlink -f "$0")")"  # readlink: works when run through the kage link
+cd "$(dirname "$(readlink -f "$0")")"
 ENV_FILE="${KAGE_ENV:-$HOME/.config/kage/env}"
 HUB_NODE_OPTIONS="${NODE_OPTIONS:-}"
 export NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--disable-warning=ExperimentalWarning"
@@ -24,7 +21,6 @@ old_form() { tells "kage $1 is now kage $2. The old form stops working after the
 link_kage() { mkdir -p ~/.local/bin && ln -sf "$PWD/setup.sh" ~/.local/bin/kage && says "kage is on your PATH now (~/.local/bin/kage; new terminals need ~/.local/bin on PATH)."; }
 verbs() { usage "kage $1 takes $(printf '%s\n' "$COMMANDS" | awk -F'|' -v n="$1" 'index($2, n" ")==1 {sub(n" ", "", $2); printf "%s%s", s, $2; s=", "}')."; }
 
-# group|name|arguments|what it does|example. `kage help` prints it grouped; `kage help <name>` prints one.
 COMMANDS='Set up|setup||Walk through the first setup, one step at a time. It puts kage on your PATH first if it is not there|kage setup
 Set up|slack app|[name]|Write the Slack app for the name you tag, and open the link that creates it|kage slack app kage
 Set up|slack save|[name]|Paste the Slack tokens into hidden prompts: the app token in Socket Mode, the signing secret over HTTP. Each token is checked with Slack|kage slack save
@@ -143,16 +139,12 @@ cmd_help() {
   printf '\nkage help <command> shows one command with an example, and kage help <group> each command in it. Every list, logs and get takes --json, and --jq <filter>. Settings: docs/settings.md\n'
 }
 
-# Bare kage: the few commands used every day. kage help has the rest.
 unknown() {
   local guess; guess="$(node -e 'import("./src/core/cli-help.ts").then(m=>{const s=m.suggest(process.argv[1],process.argv.slice(2));if(s)console.log(s)})' "$1" $(printf '%s\n' "$COMMANDS" | cut -d'|' -f2) 2>/dev/null || true)"
   printf 'No command "%s".%s Run kage help for the list.\n' "$1" "${guess:+ Did you mean kage $guess?}" >&2
   exit 2
 }
 
-# Before kage stop or restart: the hub takes no new turns and this waits until every running turn ends,
-# naming each thread (src/cli/quiet.ts). --cut-running cuts them instead. Inside Kage it refuses: it would end this
-# very session, and only the person's own terminal acts as the owner.
 quiet_first() {
   local cmd=$1 cut="" a; shift
   for a in "$@"; do case $a in --cut-running) cut=--cut-running ;; *) die "kage $cmd takes --cut-running." ;; esac; done
@@ -165,7 +157,6 @@ kage_name() { NAME="$(cfg_get name)"; NAME="${NAME:-kage}"; }
 # compat: remove after 2026-12-15: a hub started before the service existed runs in a tmux session (start.sh). kage service on moves it.
 old_tmux() { command -v tmux >/dev/null && tmux has-session -t "=$NAME" 2>/dev/null; }
 running() { kage_name; ./service.sh running 2>/dev/null || old_tmux; }
-# The hub writes the status file (src/connectors/slack/connect.ts): its first word is the socket's state, its fourth the hub's pid.
 LOG="$(dirname "$ENV_FILE")/hub.log"
 
 cmd_start() {
@@ -189,8 +180,6 @@ cmd_stop() {
   quietly "I stay down until kage start or your next login."
 }
 
-# kage update: move this checkout to origin's main (or the stable release with --stable) and restart into it now,
-# without waiting for auto-update or a quiet moment. Only a fast-forward: local changes or commits are refused.
 cmd_update() {
   local ref=origin/main old new
   [[ "${1:-}" == --stable ]] && ref=stable
@@ -198,14 +187,10 @@ cmd_update() {
   [[ -z "${KAGE_CLAUDE:-}" ]] || { update_by_asking_the_hub "$@"; return; }
   [[ -d .git ]] || die "This install is not a git checkout. Run the install line again to update it."
   [[ -z "$(git status --porcelain --untracked-files=no)" ]] || die "This checkout has local changes, so it was left as it is: $(git status --porcelain --untracked-files=no | awk '{print $2}' | tr '\n' ' ')"
-  # --force: the stable tag moves with each release, and git keeps a moved tag's old copy without it.
   git fetch -q --force origin main --tags
   [[ "$(git rev-list --count "$ref..HEAD")" == 0 ]] || die "This checkout has commits that are not on $ref, so it was left as it is."
   old="$(git rev-parse --short HEAD)"
   [[ "$(git rev-parse HEAD)" != "$(git rev-parse "$ref^{commit}")" ]] || { says "I'm already on the newest version."; return; }
-  # A running hub restarts into the new code at its next quiet moment and runs npm ci itself first (src/hub/updates.ts), so update
-  # never drains: a drain held every new message until each running turn ended (#309). No node runs after the merge, because
-  # node beside the hub's npm ci crashes on a half-deleted package (#302); running is asked first for that reason.
   local packages="" up=""
   git diff --quiet HEAD "$ref" -- package-lock.json || packages=1
   running && up=1
@@ -237,7 +222,6 @@ update_by_asking_the_hub() {
   whats_new "$subjects"
 }
 
-# What a person gets from an update: the feat and fix commits, without their type, scope or PR number.
 whats_new() {
   local new fixed
   new="$(printf %s "$1" | sed -nE 's/^feat(\([^)]*\))?!?: //p' | sed -E 's/ \(#[0-9]+\)$//')"
@@ -247,14 +231,11 @@ whats_new() {
   if [[ -n $fixed ]]; then echo; echo "  Fixed"; while IFS= read -r l; do point "$(sentence "$l")"; done <<<"$fixed"; fi
 }
 
-# A change to KAGE_ROUTE, KAGE_RUNTIME, KAGE_CWD or KAGE_MEMORY needs kage stop, then kage start.
 cmd_restart() {
   quiet_first restart "$@"
   running || { says "I'm not running."; next "Start me:" "kage start"; return 1; }
   if ./service.sh installed; then ./service.sh restart && says "Restarting. I'll be back in about 10 seconds."; return; fi
-  # The old tmux loop starts the hub again 5 s after it exits.
   local pid; pid="$(awk '{print $4}' "$(dirname "$ENV_FILE")/status" 2>/dev/null || true)"
-  # The status file outlives the hub; never kill a pid that is now some other program.
   if [[ -n $pid ]] && ps -p "$pid" -o command= 2>/dev/null | grep -q 'router.ts'; then
     kill "$pid" && says "Restarting. I'll be back in about 10 seconds."
   else
@@ -267,7 +248,6 @@ cmd_status() {
   node src/cli/status.ts "$@"
 }
 
-# The version the hub read at its start (src/hub/router.ts writes it), and the version of the code on disk.
 running_version() { cat "$(dirname "$ENV_FILE")/version" 2>/dev/null || echo unknown; }
 disk_version() { node -e 'import("./src/runtime/auto-update.ts").then(m=>console.log(m.version(process.cwd())))'; }
 cmd_version() {
@@ -278,12 +258,9 @@ cmd_version() {
 
 cmd_logs() {
   kage_name
-  # No argument (or -f): follow the hub log and every session's steps live, like tail -f (src/cli/watch.ts --hub).
-  # A number prints that many lines of the hub log and exits.
   if [[ -z "${1:-}" || "${1:-}" == -f ]]; then [[ -f $LOG ]] || die "No hub log yet: $LOG"; exec node src/cli/watch.ts --hub; fi
   local n="$1"; [[ $n =~ ^[0-9]+$ ]] || die "kage logs follows the log live. Give a number, like kage logs 200, to print that many lines and exit"
   if [[ -f $LOG ]]; then tail -n "$n" "$LOG"; return; fi
-  # A hub from start.sh logs only to its tmux window, about 2,000 lines; the blank rows below the last line are dropped.
   old_tmux || { echo "No hub log yet. Start it: kage start"; return 1; }
   tmux capture-pane -p -J -t "=$NAME:router" -S - | grep -v '^$' | tail -n "$n"
 }
@@ -333,23 +310,20 @@ If Slack says the app needs approval, a workspace admin has to approve it once.
 EOF
 }
 
-slack_check() {  # $1 token: prints the Slack user id (or "ok"), fails with Slack's error
+slack_check() {
   local api=auth.test; [[ "$1" == xapp-* ]] && api=apps.connections.open
-  # The header goes in on stdin, so the token never shows in `ps`.
   printf 'header = "Authorization: Bearer %s"\n' "$1" | curl -s -X POST "${KAGE_SLACK_API:-https://slack.com/api}/$api" -K - \
     | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const r=JSON.parse(s);if(!r.ok){console.error("Slack says: "+r.error);process.exit(1)}console.log(r.user_id||"ok")})'
 }
 
-# Settings come from config.json and secrets.json (src/cli/config.ts); an unset one prints nothing.
 cfg_get() { node src/cli/config.ts get "$1" 2>/dev/null || true; }
 has_settings() { [[ -f "$(dirname "$ENV_FILE")/config.json" || -f "$ENV_FILE" ]]; }
 
 cmd_save() {
   valid_name "${1:-$(cfg_get name)}"
-  # Tokens arrive on stdin in any order, one per line or space separated. Each is sorted by its prefix.
   local APP="" USR="" BOT="" SIG="" t input transport
   transport="$(node src/cli/config.ts transport 2>/dev/null || echo socket)"
-  if [[ -t 0 ]]; then  # a person at a terminal: hidden prompts, so the tokens never show
+  if [[ -t 0 ]]; then
     local a u b
     if [[ $transport == http ]]; then
       a="$(node src/cli/ask-secret.ts signing "Signing secret (Basic Information > App Credentials): ")" || exit 1
@@ -377,14 +351,11 @@ cmd_save() {
 
   mkdir -p "$(dirname "$ENV_FILE")" && chmod 700 "$(dirname "$ENV_FILE")"
   umask 077
-  # The tokens go to secrets.json and the name to config.json; every other setting stays (src/cli/config.ts). printf is a
-  # builtin, so the tokens never show in `ps`.
   printf '%s %s %s %s\n' "$APP" "$USR" "$BOT" "$SIG" | node src/cli/config.ts save "$NAME" || die "Could not write the settings in $(dirname "$ENV_FILE")."
   says "Saved. I'm @$NAME, and I answer to you ($OWNER)."
   quietly "The tokens are in $(dirname "$ENV_FILE")/secrets.json, readable only by you."
 }
 
-# Kage's own Claude login, so its sessions use their own seat. The prompt is hidden, so the token never shows on screen or in ps.
 cmd_claude_login() {
   local t
   if [[ -t 0 ]]; then
@@ -411,7 +382,6 @@ if [[ -n $renamed_to ]]; then
   esac
 fi
 
-# Help comes first, so "kage person add --help" never reaches a command that would act on it.
 for a in "$@"; do [[ $a == -h || $a == --help ]] && { [[ $1 == "$a" || $1 == help ]] && cmd_help || help_for "$@"; exit 0; }; done
 
 
@@ -445,9 +415,7 @@ case "${1:-}" in
   link) link_kage ;;
   service) ./service.sh "${2:-}" ;;
   run) NODE_OPTIONS="$HUB_NODE_OPTIONS" exec node hub.ts ;;
-  # A kagelet's name: resume it (src/cli/stop.ts). Otherwise the hub.
   start) if [[ $# -gt 1 ]]; then old_form "start <kagelet>" "kagelet start <kagelet>"; node src/cli/stop.ts --resume "${@:2}"; else cmd_start; fi ;;
-  # A thread (any word that is not a flag) or --now: one session (src/cli/stop.ts). Otherwise the whole hub.
   stop) if [[ " ${*:2} " == *" --now "* ]] || { [[ $# -gt 1 ]] && printf '%s\n' "${@:2}" | grep -qv '^--'; }; then old_form "stop <thread or kagelet>" "thread stop or kage kagelet stop"; node src/cli/stop.ts "${@:2}"; else cmd_stop "${@:2}"; fi ;;
   restart) cmd_restart "${@:2}" ;;
   update) cmd_update "${@:2}" ;;
@@ -459,7 +427,6 @@ case "${1:-}" in
       *) verbs config ;;
     esac ;;
   status) cmd_status "${@:2}" ;;
-  # A kagelet's name (it starts with a letter): its runs (src/cli/kagelet-logs.ts). Otherwise the hub log.
   logs) if [[ ${2:-} =~ ^[a-z] ]]; then old_form "logs <kagelet>" "kagelet logs <kagelet>"; node src/cli/kagelet-logs.ts "$2"; else cmd_logs "${2:-}"; fi ;;
   cost) node src/cli/cost.ts "${@:2}" ;;
   stats) node src/cli/stats.ts "${@:2}" ;;
@@ -497,6 +464,6 @@ case "${1:-}" in
       *) verbs person ;;
     esac ;;
   call) node src/cli/call.ts ;;
-  export-crons) node src/cli/export-crons.ts "${@:2}" ;;   # one-time move of CronCreate jobs out of tmux panes; not in help
+  export-crons) node src/cli/export-crons.ts "${@:2}" ;;
   *) unknown "$1" ;;
 esac

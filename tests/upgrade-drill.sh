@@ -1,9 +1,4 @@
 #!/usr/bin/env bash
-# The upgrade a teammate makes (#312): install the previous release with its own install line, keep an old-style env
-# file, move to this checkout's commit with `kage update --stable`, then check the settings and `kage doctor`.
-# Run from the repo root of the candidate. Nothing here reaches GitHub: origin is a local bare copy of this repo.
-#   tests/upgrade-drill.sh [previous tag]    the default is the newest v* tag before HEAD
-# KAGE_DRILL_PATH: the PATH the kage commands get (CI passes a minimal one). node and a stand-in claude are added to it.
 set -euo pipefail
 say() { printf '\n== %s\n' "$*"; }
 die() { printf 'upgrade drill FAILED: %s\n' "$*" >&2; exit 1; }
@@ -17,7 +12,6 @@ root="$(mktemp -d)"
 trap 'rm -rf "$root"' EXIT
 home="$root/home" bin="$root/bin" origin="$root/origin.git" dir="$root/home/.local/share/kage"
 mkdir -p "$home/.config/kage" "$bin"
-# Claude Code is not installed on CI: the installer and the doctor only look for it on PATH.
 printf '#!/bin/sh\necho 1.0.0\n' > "$bin/claude"; chmod +x "$bin/claude"
 drill_path="$bin:$(dirname "$(command -v node)"):${KAGE_DRILL_PATH:-$PATH}"
 run() { env -i HOME="$home" PATH="$drill_path" SHELL=/bin/bash LANG=C.UTF-8 "$@"; }
@@ -39,7 +33,6 @@ MY_PLAIN_FLAG=on
 ENV
 chmod 600 "$home/.config/kage/env"
 cp "$home/.config/kage/env" "$root/env.before"
-# What a teammate saw before this release: main and stable on the previous release, installed by its own install line.
 git -C "$origin" update-ref refs/heads/main "$prev_sha"
 git -C "$origin" tag -f stable "$prev_sha" >/dev/null
 git show "$prev:install.sh" > "$root/install.sh"
@@ -54,7 +47,6 @@ git -C "$origin" tag -f stable "$candidate" >/dev/null
 [[ "$(git -C "$dir" rev-parse HEAD)" == "$candidate" ]] || die "the checkout is on $(git -C "$dir" rev-parse --short HEAD), not ${candidate:0:7}"
 
 say "The hub's first start imports the env file and loads all its code"
-# With fake tokens it gets as far as asking Slack, which refuses them, and exits. Reaching Slack means every module loaded.
 (cd "$dir" && exec env -i HOME="$home" PATH="$drill_path" SHELL=/bin/bash LANG=C.UTF-8 node hub.ts) > "$root/hub.out" 2>&1 &
 pid=$!
 for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30; do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
@@ -67,7 +59,6 @@ grep -q 'invalid_auth' <<<"$log" || show "the hub did not get as far as Slack"
 (cd "$dir" && run node tests/upgrade-env-kept.ts "$home/.config/kage" "$root/env.before") || die "a setting was lost in the import"
 
 say "kage doctor"
-# CI has no Slack or service, so those lines fail. The drill fails only when a check group could not run or node crashed.
 out="$(cd "$dir" && run "$home/.local/bin/kage" doctor 2>&1)" && code=0 || code=$?
 printf '%s\n' "$out"
 [[ $code -le 1 ]] || die "kage doctor exited $code"
