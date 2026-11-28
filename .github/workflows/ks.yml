@@ -15,6 +15,6 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: lts/*
-      - run: uvx --from git+https://github.com/aloki-alok/kagestack@350f75f58f88306eb0973eba3164cf65e3608a97 ks ci --base "$BASE"
+      - run: uvx --from git+https://github.com/aloki-alok/kagestack@34cf846a048a7a6f172f315f222e22d4d2e1a78f ks ci --base "$BASE"
         env:
           BASE: origin/${{ github.base_ref }}

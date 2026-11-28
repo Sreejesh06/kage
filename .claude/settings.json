@@ -1,0 +1,10 @@
+{
+  "extraKnownMarketplaces": {
+    "kagestack": {
+      "source": { "source": "github", "repo": "aloki-alok/kagestack" }
+    }
+  },
+  "enabledPlugins": {
+    "kagestack@kagestack": true
+  }
+}
