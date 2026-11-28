@@ -1,6 +1,7 @@
 import { log } from '../runtime/log.ts'
 import { afkRequest, afkVerdict, jevChecks, jevRequest, jevVerdict, reactionVerdict, triageRequest, triageSkips, triageVerdict, type JevConfig, type Urgency } from '../core/jev.ts'
 
+const JEV_WAIT_MS = 4000
 type JevAnswer = { json: unknown } | { status: number } | { failed: string }
 async function jevPost(c: JevConfig, body: () => unknown, go: typeof fetch, timeoutMs: number): Promise<JevAnswer> {
   try {
@@ -22,7 +23,7 @@ export function jevCheck(c: JevConfig, o: { fetch?: typeof fetch; timeoutMs?: nu
   const go = o.fetch ?? fetch
   return async (app, text) => {
     if (!jevChecks(c, app)) return { reply: true, why: 'jev does not check this agent' }
-    const a = await jevPost(c, () => jevRequest(text, c.model), go, o.timeoutMs ?? 4000)
+    const a = await jevPost(c, () => jevRequest(text, c.model), go, o.timeoutMs ?? JEV_WAIT_MS)
     if ('failed' in a) return { reply: true, why: `jev failed (${a.failed}), answering anyway` }
     if ('status' in a) return { reply: true, why: `jev answered HTTP ${a.status}, answering anyway` }
     const v = jevVerdict(a.json, c.threshold)
@@ -45,7 +46,7 @@ export function jevTriage(c: JevConfig, emit: (who: string, detail: string) => v
     if (skip) return done('session', `no jev call, ${skip}`)
     let context = ''
     try { context = await skips.context?.() ?? '' } catch { return done('session', 'conversation unavailable') }
-    const a = await jevPost(c, () => triageRequest(text, c.model, context), go, o.timeoutMs ?? 4000)
+    const a = await jevPost(c, () => triageRequest(text, c.model, context), go, o.timeoutMs ?? JEV_WAIT_MS)
     if ('failed' in a) return done('session', `jev failed (${a.failed})`)
     if ('status' in a) return done('session', `jev answered HTTP ${a.status}`)
     const v = triageVerdict(a.json, sender)

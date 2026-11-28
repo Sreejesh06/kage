@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
-import { memoryPath, proposalFrom, type Proposal } from '../../core/kagelets/memory.ts'
+import { memoryPath, NOTE_MAX_CHARS, proposalFrom, type Proposal } from '../../core/kagelets/memory.ts'
 import { NAME } from '../../core/kagelets/kagelet.ts'
 import type { EventKind } from '../../core/events.ts'
 
@@ -46,7 +46,7 @@ function notes(o: Options, name: string): { file: string; text: string }[] {
   const f = folder(o, name)
   if ('error' in f) return []
   return readdirSync(f.path).filter(n => n.endsWith('.md') && !n.startsWith('.') && file(`${f.path}/${n}`)).sort().slice(0, 20)
-    .map(n => ({ file: n, text: readFileSync(`${f.path}/${n}`, 'utf8').slice(0, 4000) }))
+    .map(n => ({ file: n, text: readFileSync(`${f.path}/${n}`, 'utf8').slice(0, NOTE_MAX_CHARS) }))
 }
 
 function propose(o: Options, name: string, a: { file?: unknown; text?: unknown; why?: unknown }, thread: string): string {

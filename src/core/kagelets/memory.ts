@@ -12,11 +12,12 @@ export function memoryPath(root: string, name: string, file: string, forbid: str
   return { path: `${root.replace(/\/$/, '')}/${name}/memory/${file}` }
 }
 
+export const NOTE_MAX_CHARS = 4000
 export type Proposal = { file: string; text: string; why: string }
 export function proposalFrom(a: { file?: unknown; text?: unknown; why?: unknown }): Proposal | { error: string } {
   const file = String(a.file ?? ''), text = String(a.text ?? '').trim(), why = String(a.why ?? '').trim()
   if (!FILE.test(file) || file.includes('..')) return { error: 'file must be a plain name like notes.md' }
-  if (!text || text.length > 4000) return { error: 'text must be 1 to 4000 characters' }
+  if (!text || text.length > NOTE_MAX_CHARS) return { error: `text must be 1 to ${NOTE_MAX_CHARS} characters` }
   if (!why || why.length > 200 || /[\r\n]/.test(why)) return { error: 'why must be one line of at most 200 characters' }
   return { file, text, why }
 }
