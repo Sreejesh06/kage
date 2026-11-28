@@ -1,5 +1,6 @@
 import { hubFiles } from './config-files.ts'
-import { DatabaseSync } from 'node:sqlite'
+import type { DatabaseSync } from 'node:sqlite'
+import { openDb } from './sqlite.ts'
 import { log } from './log.ts'
 import { lastTotals, trailEvent, trailLine, tsvRow, turnCost, type Tokens } from '../core/ledgers.ts'
 import { eventRow, whoOf, type EventKind, type KageEvent } from '../core/events.ts'
@@ -10,7 +11,6 @@ type LedgerName = 'flags' | 'issue-reports' | 'waiting' | 'posted' | 'prod-actio
 export type Ledgers = ReturnType<typeof openLedgers>
 
 function schema(db: DatabaseSync) {
-  db.exec('pragma journal_mode = wal')
   db.exec(`create table if not exists ledger (
     id integer primary key autoincrement,   -- the order rows were written in
     name text not null, at text not null,
@@ -22,7 +22,6 @@ function schema(db: DatabaseSync) {
     detail text not null, transcript text not null
   ); create index if not exists events_at on events (at)`)
 }
-
 
 function rowEvent(name: LedgerName, cells: string[], event: (e: Parameters<typeof eventRow>[0]) => void, kind?: string) {
   const post = name === 'posted' ? postedEvent(cells, kind) : undefined
@@ -48,7 +47,7 @@ function pruneEvents(db: DatabaseSync, cutoff: string) {
 }
 
 export function openLedgers(dir: string, now = () => new Date().toISOString(), trail?: (line: string) => void, added?: (name: LedgerName, cells: string[]) => void) {
-  const db = new DatabaseSync(hubFiles(dir).db, { timeout: 5000 })
+  const db = openDb(hubFiles(dir).db)
   schema(db)
   const insert = db.prepare('insert into ledger (name, at, cells) values (?, ?, ?)')
   const insertEvent = db.prepare('insert into events (at, kind, who, trace, chain, detail, transcript) values (?, ?, ?, ?, ?, ?, ?)')

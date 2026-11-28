@@ -1,4 +1,5 @@
-import { DatabaseSync } from 'node:sqlite'
+import type { DatabaseSync } from 'node:sqlite'
+import { readDb } from './sqlite.ts'
 import type { TrustLine } from '../core/trust.ts'
 
 const TABLE = `
@@ -32,9 +33,5 @@ export function trustLinesOf(db: DatabaseSync) {
   }
 }
 
-export function trustLinesIn(path: string): TrustLine[] {
-  try {
-    const db = new DatabaseSync(path, { readOnly: true, timeout: 5000 })
-    try { return (db.prepare('select * from trust_lines order by n').all() as Record<string, any>[]).map(toLine) } finally { db.close() }
-  } catch { return [] }
-}
+export const trustLinesIn = (path: string): TrustLine[] => readDb(path, [], db =>
+  (db.prepare('select * from trust_lines order by n').all() as Record<string, any>[]).map(toLine))

@@ -1,10 +1,11 @@
-import { DatabaseSync } from 'node:sqlite'
+import type { DatabaseSync } from 'node:sqlite'
 import { isJobLane, parseSessionKey, threadOfJobLane, type Conversation } from '../core/conversations.ts'
 import type { Schedule } from '../core/cron.ts'
 import { relayChannelOf } from '../core/ssm.ts'
 import type { JobState, Trigger } from '../core/tripwire.ts'
 import type { KageletMessage, MessageState } from '../core/kagelets/message.ts'
 import { ensureTrustTable, trustLinesOf } from './trust-store.ts'
+import { openDb, readDb } from './sqlite.ts'
 
 const SCHEMA = `
 create table if not exists conversations (
@@ -68,33 +69,21 @@ const toSchedule = (r: Record<string, any>): Schedule => ({
   ...(r.trigger != null && { trigger: JSON.parse(r.trigger) }), ...(r.needs != null && { needs: JSON.parse(r.needs) }), ...(r.model != null && { model: r.model }),
 })
 
-export function pausedJobsIn(path: string): Schedule[] {
-  try {
-    const db = new DatabaseSync(path, { readOnly: true, timeout: 5000 })
-    try { const r = db.prepare("select value from state where name = 'paused-jobs'").get() as { value: string } | undefined; return r ? Object.values(JSON.parse(r.value) as Record<string, { job: Schedule }>).map(p => p.job) : [] } finally { db.close() }
-  } catch { return [] }
-}
+export const pausedJobsIn = (path: string): Schedule[] => readDb(path, [], db => {
+  const r = db.prepare("select value from state where name = 'paused-jobs'").get() as { value: string } | undefined
+  return r ? Object.values(JSON.parse(r.value) as Record<string, { job: Schedule }>).map(p => p.job) : []
+})
 
-export function schedulesIn(path: string, key?: string): Schedule[] {
-  try {
-    const db = new DatabaseSync(path, { readOnly: true, timeout: 5000 })
-    try { return (db.prepare(`select * from schedules ${key === undefined ? '' : 'where key = ?'} order by created`).all(...(key === undefined ? [] : [threadOfJobLane(key)])) as Record<string, any>[]).map(toSchedule) } finally { db.close() }
-  } catch { return [] }
-}
+export const schedulesIn = (path: string, key?: string): Schedule[] => readDb(path, [], db =>
+  (db.prepare(`select * from schedules ${key === undefined ? '' : 'where key = ?'} order by created`).all(...(key === undefined ? [] : [threadOfJobLane(key)])) as Record<string, any>[]).map(toSchedule))
 
-export function missingToolsIn(path: string): Map<string, string[]> {
-  try {
-    const db = new DatabaseSync(path, { readOnly: true, timeout: 5000 })
-    try {
-      const rows = db.prepare('select id, job_state from schedules where job_state is not null').all() as { id: string; job_state: string }[]
-      return new Map(rows.map(r => [r.id, (JSON.parse(r.job_state) as JobState).missing ?? []] as const).filter(([, m]) => m.length))
-    } finally { db.close() }
-  } catch { return new Map() }
-}
+export const missingToolsIn = (path: string): Map<string, string[]> => readDb(path, new Map(), db => {
+  const rows = db.prepare('select id, job_state from schedules where job_state is not null').all() as { id: string; job_state: string }[]
+  return new Map(rows.map(r => [r.id, (JSON.parse(r.job_state) as JobState).missing ?? []] as const).filter(([, m]) => m.length))
+})
 
 export function openStore(path: string) {
-  const db = new DatabaseSync(path, { timeout: 5000 })
-  db.exec('pragma journal_mode = wal')
+  const db = openDb(path)
   db.exec(SCHEMA)
   migrate(db)
   ensureTrustTable(db)

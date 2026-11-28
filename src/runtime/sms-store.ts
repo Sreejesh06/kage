@@ -1,4 +1,5 @@
-import { DatabaseSync } from 'node:sqlite'
+import type { DatabaseSync } from 'node:sqlite'
+import { openDb } from './sqlite.ts'
 import { campaignMove, nextStatus, type CampaignAction, type CampaignNumbers, type CampaignState, type SmsKeyword, type SmsStatus } from '../core/sms.ts'
 
 export type SmsStore = ReturnType<typeof openSmsStore>
@@ -22,8 +23,7 @@ const SCHEMA = `create table if not exists sms_people (id integer primary key, p
   create table if not exists sms_optouts (person_id integer primary key, at text not null)`
 
 export function openSmsStore(file: string, now: Now = () => new Date().toISOString()) {
-  const db = new DatabaseSync(file, { timeout: 5000 })
-  db.exec('pragma journal_mode = wal')
+  const db = openDb(file)
   db.exec(SCHEMA)
   const people = peopleIn(db)
   const campaigns = campaignsIn(db, now, people.person)
