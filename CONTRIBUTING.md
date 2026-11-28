@@ -120,7 +120,7 @@ Write logs to stderr only. In a tmux pane, stdout carries the channel protocol, 
 | `docs/adr/` | One file per architecture decision: the rule, why, and how it is checked. |
 | `tests/` | Tests of the repo as a whole: `structure.test.ts` (ADR 0014). |
 | `docs/settings.md` | Every setting in config.json and secrets.json, with its default. |
-| `CLAUDE.md` | The one file coding agents read first: setup steps, the commands that run Kage, and this file (loaded with `@CONTRIBUTING.md`). |
+| `CLAUDE.md` | The one file coding agents read first: setup steps, where the docs are, and the rules for the config folder. |
 | `extension/` | Kage's Chrome extension (#114): plain JS, no build. It polls the hub (`src/connectors/browser.ts`), reads tabs, and acts in them through Chrome's debugger, one action at a time; a major step waits for the owner's yes (src/core/browser-act.ts majorAct). |
 | `meetbot/` | Kage's meeting bot (#63): its own package, run on any machine with a screen or Xvfb. It drives its own Chromium into a Google Meet and talks to the hub at the meeting webhook (`src/connectors/meeting.ts`). All of Meet's page knowledge is `meetbot/page.js`. |
 | `screen/` | Kage Screen (macOS 15 or later): a small ScreenCaptureKit app that records the screen or takes one picture of it, reads the front window's elements, and acts on the Mac for the `computer_look` and `computer_act` tools (a ref, clicks, keys, typing), drawing Kage's own cursor so the owner sees each step. CI type-checks it on macOS. It runs as its own app, so macOS asks the owner once to allow it, and the hub and its sessions never hold screen access. `src/runtime/screen.ts` builds and drives it. |

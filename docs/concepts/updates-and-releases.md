@@ -33,4 +33,4 @@ After pulling, the hub waits until every session is quiet. It then restarts and 
 
 Release tags are not signed yet. Issue #58 tracks that remaining trust gap.
 
-See [CLAUDE.md](../../CLAUDE.md) for the supported update commands.
+`kage help update` shows the update command and its `--stable` flag.

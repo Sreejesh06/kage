@@ -29,4 +29,4 @@ The card names the real site and the control's current page label. A front tab c
 
 Kage checks the site and selected control again after approval. A change to either cancels the action.
 
-See [CLAUDE.md](../../CLAUDE.md) for browser setup and [the settings reference](../settings.md) for browser policy.
+Run `kage connector on browser` to set it up: it opens Chrome's Extensions page and prints each click. See [the settings reference](../settings.md) for browser policy.

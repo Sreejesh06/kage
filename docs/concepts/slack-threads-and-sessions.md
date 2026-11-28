@@ -21,4 +21,4 @@ The dispatcher limits concurrent sessions. Extra work waits, while a quiet sessi
 
 Side lanes provide another session for the same conversation. They keep long work from blocking the main lane.
 
-See [CLAUDE.md](../../CLAUDE.md) for commands that inspect, attach to, or stop sessions.
+`kage help` lists the commands that inspect, attach to, or stop sessions (`kage thread`).
