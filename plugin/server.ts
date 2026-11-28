@@ -16,6 +16,7 @@ import { paneTurn } from '../src/runtime/pane-turn.ts'
 import { schedulesIn } from '../src/runtime/store.ts'
 import { asksOtherAgents, foreignAgentTags } from '../src/core/agents.ts'
 import { paneHello } from '../src/runtime/owner-key.ts'
+import { hubFiles } from '../src/runtime/config-files.ts'
 
 const THREAD = process.env.KAGE_THREAD
 if (!THREAD) {
@@ -24,7 +25,7 @@ if (!THREAD) {
 }
 
 const { ENV_FILE, Title, TRUSTED_APPS, config, bot, user } = load()
-const SOCK = `${dirname(ENV_FILE)}/router.sock`
+const HUB = hubFiles(dirname(ENV_FILE)), SOCK = HUB.sock
 process.on('unhandledRejection', e => log('unhandled', e))
 
 let botDm = ''
@@ -49,12 +50,12 @@ const kage = sessionTools({
       router?.write(JSON.stringify({ type: 'schedule', ...j }) + '\n')
       for (let i = 0; i < 15; i++) {
         await new Promise(r => setTimeout(r, 200))
-        if (schedulesIn(`${dirname(ENV_FILE)}/kage.db`, THREAD!).some(s => s.id === j.id)) return
+        if (schedulesIn(HUB.db, THREAD!).some(s => s.id === j.id)) return
       }
       return 'Kage did not take this schedule (it may be restarting, or the thread cannot hold more). Try again in a minute.'
     },
     remove: id => { router?.write(JSON.stringify({ type: 'unschedule', id }) + '\n') },
-    list: () => schedulesIn(`${dirname(ENV_FILE)}/kage.db`, THREAD!),
+    list: () => schedulesIn(HUB.db, THREAD!),
   },
 })
 

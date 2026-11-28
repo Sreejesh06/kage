@@ -1,4 +1,5 @@
 import { oneLine } from '../core/text.ts'
+import { PORTS } from '../core/connect.ts'
 import { randomBytes, randomUUID } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
@@ -60,7 +61,7 @@ export function connectVoice(o: Options) {
     calls: new Map(), codes: new Map(), owners: new Set(),
   }
   const s = mcpSessions(b)
-  const { server, listening } = listen(voiceRoute(token, s), port ?? 8787)
+  const { server, listening } = listen(voiceRoute(token, s), port ?? PORTS.voice)
   const sweep = async () => {
     for (const [k, c] of [...b.calls]) if (b.now() - c.last >= IDLE_MS) endCall(b, k)
     await s.sweep()

@@ -1,12 +1,11 @@
 #!/usr/bin/env node
 import { spawn, spawnSync } from 'node:child_process'
-import { existsSync, readFileSync, rmSync } from 'node:fs'
+import { readFileSync, rmSync } from 'node:fs'
 import { connect, type Socket } from 'node:net'
-import { asOwner, CWD, DIR, notRunning } from './home.ts'
+import { asOwner, CWD, DB, DIR, needHub, notRunning, SOCK } from './home.ts'
 import { pickThread } from './pick-thread.ts'
 
-const SOCK = `${DIR}/router.sock`
-if (!existsSync(`${DIR}/kage.db`) || !existsSync(SOCK)) notRunning()
+needHub(DB)
 
 const { key, place } = await pickThread(process.argv.slice(2).join(' '))
 

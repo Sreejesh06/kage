@@ -8,6 +8,8 @@ import { parseEnv } from '../core/settings.ts'
 export const envFilePath = () => process.env.KAGE_ENV || `${process.env.HOME}/.config/kage/env`
 
 export const files = (envFile: string) => ({ dir: dirname(envFile), config: join(dirname(envFile), 'config.json'), secrets: join(dirname(envFile), 'secrets.json'), legacy: envFile })
+export const SLACK_API = process.env.KAGE_SLACK_API || 'https://slack.com/api'
+export const hubFiles = (dir: string) => ({ db: join(dir, 'kage.db'), sock: join(dir, 'router.sock'), log: join(dir, 'hub.log') })
 export const hasSettings = (envFile: string) => existsSync(files(envFile).config) || existsSync(envFile)
 
 const why = (file: string, e: unknown) => {

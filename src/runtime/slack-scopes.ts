@@ -1,10 +1,11 @@
 import { BOT_SCOPES, USER_SCOPES, missingScopes, withScopes, type Missing } from '../core/slack-scopes.ts'
+import { SLACK_API } from './config-files.ts'
 
 type Fetch = typeof fetch
 
 export async function authTest(token: string, f: Fetch = fetch): Promise<{ scopes: string[]; botId?: string; teamId?: string } | undefined> {
   try {
-    const r = await f('https://slack.com/api/auth.test', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(10_000) })
+    const r = await f(`${SLACK_API}/auth.test`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(10_000) })
     const body = await r.json() as { ok: boolean; bot_id?: string; team_id?: string }
     const header = r.headers.get('x-oauth-scopes')
     if (!body.ok || header === null) return undefined
@@ -18,7 +19,7 @@ export async function checkScopes(tokens: { user?: string | null; bot?: string |
 }
 
 const slackCall = async (method: string, token: string, args: Record<string, string>, f: Fetch): Promise<Record<string, unknown>> => {
-  const r = await f(`https://slack.com/api/${method}`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: new URLSearchParams(args), signal: AbortSignal.timeout(15_000) })
+  const r = await f(`${SLACK_API}/${method}`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: new URLSearchParams(args), signal: AbortSignal.timeout(15_000) })
   const body: unknown = await r.json()
   return typeof body === 'object' && body !== null ? body as Record<string, unknown> : { ok: false }
 }

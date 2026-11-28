@@ -121,6 +121,19 @@ test('only a trusted child process gets ...process.env', () => {
   assert.deepEqual(spread.filter(f => !FULL_ENV_CHILDREN.includes(f)), [], 'give this child an env allowlist, or add it to FULL_ENV_CHILDREN with the reason')
 })
 
+test('a fixed value has one home, so changing it is one edit', () => {
+  const homes: [RegExp, string[]][] = [
+    [/router\.sock/, ['src/runtime/config-files.ts', 'src/runtime/path-guards.ts']],
+    [/kage\.db/, ['src/runtime/config-files.ts', 'src/runtime/path-guards.ts']],
+    [/['/]hub\.log/, ['src/runtime/config-files.ts', 'src/runtime/path-guards.ts', 'hub.ts']],
+    [/\b87(87|89|90|91|93|94)\b/, ['src/core/connect.ts']],
+    [/slack\.com\/api/, ['src/runtime/config-files.ts', 'hub.ts']],
+  ]
+  const ownPackage = /^(extension|meetbot|metabot)\//
+  const strays = homes.flatMap(([value, home]) => files.filter(f => !ownPackage.test(f) && !home.includes(f) && value.test(code(f))).map(f => `${f}: ${value.source}`))
+  assert.deepEqual(strays, [], 'import the value from its home file')
+})
+
 test('a fixed line to the owner comes from core/messages.ts, never a string written at the call (#241)', () => {
   const literal = /\b(notifyOwner|owner\.say|o\.(notify|notifyOwner|tell|tellOwner|say))\(\s*['"`]/
   assert.deepEqual([...under('src/hub'), ...under('src/runtime'), ...under('src/connectors')].filter(f => literal.test(code(f))), [])

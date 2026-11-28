@@ -2,12 +2,12 @@
 import { existsSync } from 'node:fs'
 import { openWaiting } from '../core/ledgers.ts'
 import { openLedgers } from '../runtime/ledger.ts'
-import { DIR, placeNamer } from './home.ts'
+import { DB, DIR, placeNamer } from './home.ts'
 import { outputFlags, printJson } from './output.ts'
 
 const out = outputFlags(process.argv.slice(2))
 if (out.args.length) { console.error('Usage: kage waiting list [--json]'); process.exit(2) }
-const tsv = existsSync(`${DIR}/kage.db`) ? openLedgers(DIR).text('waiting') : ''
+const tsv = existsSync(DB) ? openLedgers(DIR).text('waiting') : ''
 const place = placeNamer()
 const rows = openWaiting(tsv).sort((a, b) => b.when.localeCompare(a.when)).map(w => ({ when: w.when, place: place(w.thread), thread: w.thread, what: w.what, link: w.link }))
 if (out.json) printJson(rows, out.jq)

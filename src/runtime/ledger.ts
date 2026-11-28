@@ -1,4 +1,5 @@
 import { existsSync, readdirSync, readFileSync, renameSync } from 'node:fs'
+import { hubFiles } from './config-files.ts'
 import { DatabaseSync, type StatementSync } from 'node:sqlite'
 import { log } from './log.ts'
 import { lastTotals, trailEvent, trailLine, tsvRow, turnCost, type Tokens } from '../core/ledgers.ts'
@@ -74,7 +75,7 @@ function pruneEvents(db: DatabaseSync, cutoff: string) {
 }
 
 export function openLedgers(dir: string, now = () => new Date().toISOString(), trail?: (line: string) => void, added?: (name: LedgerName, cells: string[]) => void) {
-  const db = new DatabaseSync(`${dir}/kage.db`, { timeout: 5000 })
+  const db = new DatabaseSync(hubFiles(dir).db, { timeout: 5000 })
   schema(db)
   const insert = db.prepare('insert into ledger (name, at, cells) values (?, ?, ?)')
   const insertEvent = db.prepare('insert into events (at, kind, who, trace, chain, detail, transcript) values (?, ?, ?, ?, ?, ?, ?)')

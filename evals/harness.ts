@@ -20,6 +20,7 @@ import { syncKagelets } from '../src/runtime/kagelets/sync.ts'
 import { kageletRows } from '../src/core/kagelets/kagelet.ts'
 import type { ToSession } from '../src/runtime/protocol.ts'
 import { fakeSdk } from '../src/runtime/tests/fake-sdk.ts'
+import { hubFiles } from '../src/runtime/config-files.ts'
 
 export type Step =
   | { at: string }
@@ -45,7 +46,7 @@ export function refuseLiveConfig(dir: string, home = homedir()) {
 type Clock = { now: number }
 
 function world(dir: string, clock: Clock) {
-  const store = openStore(join(dir, 'kage.db'))
+  const store = openStore(hubFiles(dir).db)
   const ledgers = openLedgers(dir, () => new Date(clock.now).toISOString())
   let n = 0
   const runs = runEvents(ledgers, () => `t${++n}`, () => clock.now)

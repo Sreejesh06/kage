@@ -11,6 +11,7 @@ import { connectVoice } from '../connectors/voice.ts'
 import { connectSiri, siriTitle, siriWords } from '../connectors/siri.ts'
 import { connectSms } from '../connectors/sms.ts'
 import { smsSender } from '../connectors/sms-send.ts'
+import { hubFiles } from '../runtime/config-files.ts'
 import { openSmsStore } from '../runtime/sms-store.ts'
 import { smsProvider } from '../core/sms.ts'
 import { bridgeClock, startWhatsApp, wahaSeen, wahaUrl } from '../connectors/whatsapp.ts'
@@ -18,6 +19,7 @@ import type { connectSlack } from '../connectors/slack/connect.ts'
 import { startJobEvents } from './job-events.ts'
 import { meetCall } from '../core/meetbot.ts'
 import type { Config, Secrets } from '../core/config.ts'
+import { PORTS } from '../core/connect.ts'
 import type { Conversation, Lane } from '../core/conversations.ts'
 import { startFailedNote, type Delivery, type Dispatcher } from '../core/sessions.ts'
 import type { Task } from '../core/task.ts'
@@ -103,7 +105,7 @@ function startGithub(o: Options) {
   const gh = conn.github, app = gh?.app, approve = approveSetting(gh?.approve), fix = fixSetting(gh?.fix)
   const github = app && gh?.login && gh.userId && secrets.githubSecret && secrets.githubAppKey ? connectGithub({ startError: () => d.lastStartError(),
     saved: store, botDm: slack.ids.botDm, ownerId: gh.userId, ownerLogin: gh.login, accounts: gh.accounts?.length ? gh.accounts : [gh.login],
-    app: { id: app.id, slug: app.slug, key: secrets.githubAppKey }, secret: secrets.githubSecret, port: gh.port || 8789,
+    app: { id: app.id, slug: app.slug, key: secrets.githubAppKey }, secret: secrets.githubSecret, port: gh.port || PORTS.github,
     post: (text, thread) => bot.chat.postMessage({ channel: slack.ids.botDm, text, ...(thread && { thread_ts: thread }) }).then(r => r.ts, e => { log('github post failed', e); return undefined }),
     deliver: (c, task, place) => deliver(c, task, place),
     notify: text => void o.say(text),
@@ -118,7 +120,7 @@ function startGithub(o: Options) {
 function startMeeting(o: Options) {
   const { secrets, conn, store, slack, bot, NAME, CODE, d, inbox, deliver } = o
   const meeting = secrets.meetingToken ? connectMeeting({ startError: () => d.lastStartError(),
-    token: secrets.meetingToken, port: conn.meeting?.port || 8790, botDm: slack.ids.botDm,
+    token: secrets.meetingToken, port: conn.meeting?.port || PORTS.meeting, botDm: slack.ids.botDm,
     post: text => bot.chat.postMessage({ channel: slack.ids.botDm, text }).then(r => r.ts, e => { log('meeting post failed', e); return undefined }),
     deliver: (c, task, place) => deliver(c, task, place),
     notify: text => void o.say(text),
@@ -165,9 +167,9 @@ function startSms(o: Options) {
   const creds = provider === 'twilio' ? c?.accountSid && secrets.twilioAuthToken : secrets.telnyxApiKey && c?.telnyxPublicKey
   if (!c || c.on === false || !c.from || !c.publicUrl || !creds) return undefined
   const keys = { accountSid: c.accountSid ?? undefined, twilioAuthToken: secrets.twilioAuthToken ?? undefined, telnyxApiKey: secrets.telnyxApiKey ?? undefined }
-  const store = openSmsStore(`${DIR}/kage.db`)
+  const store = openSmsStore(hubFiles(DIR).db)
   const connector = connectSms({
-    provider, from: c.from, port: c.port || 8793, publicUrl: c.publicUrl, perHour: c.perHour || 30, perMinute: c.perMinute || 30,
+    provider, from: c.from, port: c.port || PORTS.sms, publicUrl: c.publicUrl, perHour: c.perHour || 30, perMinute: c.perMinute || 30,
     twilioAuthToken: keys.twilioAuthToken, telnyxPublicKey: c.telnyxPublicKey ?? undefined,
     send: smsSender({ provider, statusUrl: c.publicUrl, ...keys }),
     store, inbox: o.inbox, deliver: (conversation, task, place) => o.deliver(conversation, task, place),

@@ -28,9 +28,10 @@ import { mayStop, senderOf } from '../core/gate.ts'
 import { readRoutesFor } from './read-routes.ts'
 import { asksOtherAgents, foreignAgentTags } from '../core/agents.ts'
 import { Dispatcher, mixRunners, startFailedNote } from '../core/sessions.ts'
-import { setKey, sweepKeptCopies, tidyPeople } from '../runtime/config-files.ts'
+import { hubFiles, setKey, sweepKeptCopies, tidyPeople } from '../runtime/config-files.ts'
 import { configWatcher } from '../runtime/config-watch.ts'
 import { DEFAULT_MODEL } from '../core/config.ts'
+import { PORTS } from '../core/connect.ts'
 import type { Task } from '../core/task.ts'
 import type { ToSession } from '../runtime/protocol.ts'
 import { homeThread, postAsKage, sessionTools, threadPing } from '../runtime/kage-tools.ts'
@@ -81,9 +82,9 @@ const { ENV_FILE, NAME, Title, TEAMMATES, TRUSTED_PEOPLE, TEAMMATE_EMAILS, TRUST
 const { harness = {}, kagelets: kl = {}, afk = {}, connectors: conn = {} } = config
 const health = connectorHealth(Date.now())
 tapLog(a => health.see(a, Date.now()))
-const DIR = dirname(ENV_FILE)
+const DIR = dirname(ENV_FILE), HUB = hubFiles(DIR)
 const CODE = dirname(dirname(dirname(fileURLToPath(import.meta.url))))
-if (await askSocket(`${DIR}/router.sock`, { type: 'board' }, 2000).then(() => true, () => false)) {
+if (await askSocket(HUB.sock, { type: 'board' }, 2000).then(() => true, () => false)) {
   log('another hub is running and answers on its socket, so this one exits')
   process.exit(0)
 }
@@ -101,7 +102,7 @@ for (const sig of ['SIGTERM', 'SIGINT', 'SIGHUP'] as const) process.on(sig, () =
 process.on('uncaughtException', e => { log('crashed', e); noteExit(DIR, 'crash', e); process.exit(1) })
 const COMMANDS = new Map<string, string>(Object.entries(conn.commands ?? {}))
 
-const store = openStore(`${DIR}/kage.db`)
+const store = openStore(HUB.db)
 const deferred = deferredApprovals(store, v => ledgers.add('card-verdicts', cardVerdictCells(v)), () => kl.denyHoldDays ?? 7)
 const answerCard = (id: string, behavior: 'allow' | 'deny', always?: true) => answerDeferred(deferred, (key, task) => { if (toSession(key, task) === 'failed') failed(task) }, id, behavior, Date.now(), always && (c => kag.alwaysAllow(c.key, c.tool, c.input)))
 const SSM_SOCK = `${DIR}/ssm.sock`, SSM_SHIM = `${CODE}/src/cli/ssm-plugin-shim`, relayOk = (key: string) => store.relayOk(key) || sdk?.ownerTurn(key) === true
@@ -215,7 +216,7 @@ const tmux = tmuxPanes({
 const MEM = memoryDirs(process.env.HOME!, ENV_FILE, harness)
 const recordCost = costRecorder(ledgers)
 rmSync(`${DIR}/browser-seen`, { force: true })
-const browser = secrets.browserToken ? connectBrowser({ token: secrets.browserToken, port: conn.browser?.port || 8791,
+const browser = secrets.browserToken ? connectBrowser({ token: secrets.browserToken, port: conn.browser?.port || PORTS.browser,
   onPoll: (at, v) => writeFileSync(`${DIR}/browser-seen`, `${at} ${v ?? ''}`.trim(), { mode: 0o600 }) }) : undefined
 void browser?.listening.then(port => log(`browser on: 127.0.0.1:${port}/browser`), e => log('browser could not listen', e))
 const browserBlock = (conn.browser?.block ?? []).join(',')
@@ -347,7 +348,7 @@ runJobs([
   { name: 'self-update', every: 60_000, run: updates.selfUpdate },
   ...config.autoUpdate === false ? [] : [{ name: 'auto-update', every: 6 * 3_600_000, run: updates.autoUpdate }],
   { name: 'auto-release', every: 3_600_000, run: updates.autoRelease },
-  { name: 'hub-log', every: 3_600_000, run: () => rotate(`${DIR}/hub.log`) },
+  { name: 'hub-log', every: 3_600_000, run: () => rotate(HUB.log) },
   { name: 'kagelets', every: 60_000, run: kag.sync },
   { name: 'dream', every: 10 * 60_000, run: dreaming.dream },
   { name: 'kagelet dreams', every: 10 * 60_000, run: dreaming.kageletDreams },
@@ -363,7 +364,7 @@ const watcher = configWatcher({
   restartWanted: yes => updates.restartWanted(yes),
 })
 const reload = watcher.check
-listenForSessions(`${DIR}/router.sock`, d, { ownerKey: OWNER_KEY, ...replies, failed, health: () => health.lines(Date.now()), healthRows: () => health.rows(Date.now()), schedules: jobs, tell: commands.tell, say: commands.say, away: slack.afk?.command, jobs: ownerJobs({ store, dir: DIR, jobs, tune: schedules.tune }), relay: commands.relay, update: stable => fastForward(CODE, stable), trust: trust.command, reload, paused: () => limits.paused(), limitCounts: () => limits.counts,
+listenForSessions(HUB.sock, d, { ownerKey: OWNER_KEY, ...replies, failed, health: () => health.lines(Date.now()), healthRows: () => health.rows(Date.now()), schedules: jobs, tell: commands.tell, say: commands.say, away: slack.afk?.command, jobs: ownerJobs({ store, dir: DIR, jobs, tune: schedules.tune }), relay: commands.relay, update: stable => fastForward(CODE, stable), trust: trust.command, reload, paused: () => limits.paused(), limitCounts: () => limits.counts,
   end: (key, cut) => stopThread(key, cut), kagelet: (action, name) => action === 'unhold' ? Promise.resolve(ownerLines.holdsLifted(name, deferred.unhold(name, Date.now()))) : kag.manager.manage({ action, name }, Date.now()),
   quiesce: () => { const now = Date.now(); limits.drain(now); return d.unquiet(now).filter(u => u.why !== 'just active' && u.why !== 'open in a terminal') }, callCode: voice?.issueCode })
 

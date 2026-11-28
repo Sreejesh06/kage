@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { execFileSync, spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
-import { askHub, DIR, inTerminal, notRunning, placeNamer } from './home.ts'
+import { askHub, DB, DIR, inTerminal, notRunning, placeNamer } from './home.ts'
 import { boardAnswer, refusedLine, statusSummary } from '../core/board.ts'
 import { outputFlags, printJson } from './output.ts'
 import { startsSince } from '../core/boots.ts'
@@ -28,7 +28,7 @@ const midnight = new Date(now).setHours(0, 0, 0, 0)
 const ledgers = openLedgers(DIR)
 const today = spendSince(ledgers.text('costs'), midnight)
 const facts = {
-  version: /^[0-9a-f]{7}/.test(runningVersion) ? runningVersion : undefined, upSec, starts, schedules: schedulesIn(`${DIR}/kage.db`).length,
+  version: /^[0-9a-f]{7}/.test(runningVersion) ? runningVersion : undefined, upSec, starts, schedules: schedulesIn(DB).length,
   spentToday: today.reduce((a, r) => a + r.usd, 0), turnsToday: today.reduce((a, r) => a + r.turns, 0), dailyAverage: dailyAverage(ledgers.text('costs'), midnight),
 }
 const summary = statusSummary(facts)

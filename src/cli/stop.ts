@@ -1,5 +1,4 @@
-import { existsSync } from 'node:fs'
-import { askHub, DIR, inTerminal, notRunning } from './home.ts'
+import { askHub, DB, DIR, inTerminal, needHub, notRunning } from './home.ts'
 import { refusedLine } from '../core/board.ts'
 import { pickThread } from './pick-thread.ts'
 import { hasKagelet, kageletsDir, pauseKagelet } from '../runtime/kagelets/files.ts'
@@ -13,7 +12,7 @@ const name = args.filter(a => a !== '--now' && !TARGET_FLAGS.includes(a)).join('
 const KAGELETS = kageletsDir(DIR)
 if (!threadOnly && hasKagelet(KAGELETS, name)) { console.log(pauseKagelet(KAGELETS, name, !resume)); process.exit(0) }
 if (kageletOnly) { console.error(`There is no kagelet named "${name}". kage kagelet list shows them.`); process.exit(1) }
-if (!existsSync(`${DIR}/kage.db`) || !existsSync(`${DIR}/router.sock`)) notRunning()
+needHub(DB)
 const cut = args.includes('--now')
 const other = args.find(a => a.startsWith('--') && a !== '--now' && !TARGET_FLAGS.includes(a))
 if (other) { console.error(`kage stop <thread> takes --now, not ${other}. Bare kage stop ${other} stops the whole hub.`); process.exit(1) }

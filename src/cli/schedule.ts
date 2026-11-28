@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-import { existsSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import { parseArgs } from 'node:util'
 import { triggerLine } from '../core/tripwire.ts'
 import { pausedJobsIn, schedulesIn } from '../runtime/store.ts'
-import { askHub, DIR, notRunning, placeNamer } from './home.ts'
+import { askHub, DB, needHub, notRunning, placeNamer } from './home.ts'
 import { pickThread } from './pick-thread.ts'
 
 const USAGE = `Usage:
@@ -26,7 +26,7 @@ const probeParts = { ...v.ignore && { ignore: v.ignore }, ...v.reads && { reads:
 if (verb === 'view') view(positionals[0] ?? usage())
 if (process.env.KAGE_CLAUDE) { console.error('This shell runs inside Kage: a session changes jobs with its own schedule tools. The owner runs kage schedule in their own terminal.'); process.exit(1) }
 const question = verb === 'add' ? await addQuestion() : verb === 'tune' ? tuneQuestion() : ['rm', 'pause', 'resume'].includes(verb) && positionals.length === 1 ? { action: verb, id: positionals[0] } : usage()
-if (!existsSync(`${DIR}/router.sock`)) notRunning()
+needHub()
 type Answer = { text?: string; refused?: string }
 const r: Answer = await askHub<Answer>({ type: 'job', ...question }).catch((e: Error) => e.message === 'down' ? notRunning() : { refused: 'Kage did not answer' })
 if (typeof r.text !== 'string') { console.error(`Not done: ${r.refused}.`); process.exit(1) }
@@ -54,7 +54,7 @@ function tuneQuestion() {
 }
 
 function view(id: string): never {
-  const db = `${DIR}/kage.db`
+  const db = DB
   const paused = pausedJobsIn(db).find(s => s.id === id)
   const s = schedulesIn(db).find(x => x.id === id) ?? paused
   if (!s) { console.error(`No job ${id}. kage schedule list shows them.`); process.exit(1) }

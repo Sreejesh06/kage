@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { existsSync, statSync } from 'node:fs'
-import { DIR, TRANSCRIPTS as PROJECT } from './home.ts'
+import { DB, HUB_LOG, TRANSCRIPTS as PROJECT } from './home.ts'
 import { DatabaseSync } from 'node:sqlite'
 import { slackLinkKey } from '../core/conversations.ts'
 import { stepTime, transcriptSteps, type Step } from '../core/transcript.ts'
@@ -11,9 +11,9 @@ import { newLines } from '../runtime/transcript-tail.ts'
 const args = process.argv.slice(2)
 const only = args.find(a => !a.startsWith('--'))
 const onlyReplies = args.includes('--replies')
-const HUB_LOG = args.includes('--hub') ? `${DIR}/hub.log` : undefined
-if (!existsSync(`${DIR}/kage.db`)) { console.error(`No ${DIR}/kage.db yet: start Kage first.`); process.exit(1) }
-const db = new DatabaseSync(`${DIR}/kage.db`, { readOnly: true })
+const hubLog = args.includes('--hub') ? HUB_LOG : undefined
+if (!existsSync(DB)) { console.error(`No ${DB} yet: start Kage first.`); process.exit(1) }
+const db = new DatabaseSync(DB, { readOnly: true })
 const threads = db.prepare('select s.key, s.claude_id as id, coalesce(c.place, s.key) as place from sessions s left join conversations c using (key)')
 const linked = only && slackLinkKey(only)
 const followed = (t: { key: string; place: string }) => !only || t.key === only || t.key === linked || t.place.toLowerCase() === only.toLowerCase()
@@ -33,10 +33,10 @@ function print(at: number, place: string, step: Step) {
 if (!existsSync(PROJECT)) console.error(`No transcripts in ${PROJECT}. If the hub runs in another folder, set harness.cwd to it (kage config set harness.cwd <folder>).`)
 
 function hubLines(first: boolean) {
-  if (!HUB_LOG) return
-  if (!offsets.has(HUB_LOG)) { let size = 0; try { size = statSync(HUB_LOG).size } catch {} ; offsets.set(HUB_LOG, first ? Math.max(0, size - 4_000) : 0) }
-  const r = newLines(HUB_LOG, offsets.get(HUB_LOG)!)
-  offsets.set(HUB_LOG, r.offset)
+  if (!hubLog) return
+  if (!offsets.has(hubLog)) { let size = 0; try { size = statSync(hubLog).size } catch {} ; offsets.set(hubLog, first ? Math.max(0, size - 4_000) : 0) }
+  const r = newLines(hubLog, offsets.get(hubLog)!)
+  offsets.set(hubLog, r.offset)
   for (const raw of first ? r.lines.slice(-20) : r.lines) {
     const m = /^(\S+Z) (?:\[kage\] )?(.*)$/.exec(raw)
     print(m ? Date.parse(m[1]!) || Date.now() : Date.now(), 'Kage itself', { kind: 'says', text: m ? m[2]! : raw })

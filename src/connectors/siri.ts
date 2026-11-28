@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { PORTS } from '../core/connect.ts'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { log } from '../runtime/log.ts'
@@ -85,7 +86,7 @@ export function connectSiri(o: Options) {
     return a
   }
 
-  const { server, listening } = listen(siriRoute(token, timed), port ?? 8794)
+  const { server, listening } = listen(siriRoute(token, timed), port ?? PORTS.siri)
   void listening.then(p => log(`siri on: 127.0.0.1:${p}/ask`), e => log('siri could not listen', e))
   return {
     listening,

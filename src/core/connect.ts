@@ -2,6 +2,8 @@ import type { Config, Secrets } from './config.ts'
 import type { Line } from './doctor.ts'
 import { smsProvider } from './sms.ts'
 
+export const PORTS = { voice: 8787, github: 8789, meeting: 8790, browser: 8791, sms: 8793, siri: 8794 } as const
+
 export type ConnectorName = 'github' | 'browser' | 'email' | 'voice' | 'siri' | 'whatsapp' | 'meeting' | 'sms'
 type ConnectorState = { state: 'on' } | { state: 'off' } | { state: 'unset'; missing: string[]; partial: boolean }
 

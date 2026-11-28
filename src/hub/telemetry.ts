@@ -3,6 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { arch, platform } from 'node:os'
 import type { Config } from '../core/config.ts'
 import { bootWhy, crashFingerprint, errorCode, planDetail, sessionTelemetryEnv, TELEMETRY_NOTICE, telemetryEndpoint } from '../core/telemetry.ts'
+import { hubFiles } from '../runtime/config-files.ts'
 import { log, tapLog } from '../runtime/log.ts'
 import { telemetryExporter, type ExportDeps } from '../runtime/telemetry-export.ts'
 
@@ -31,7 +32,7 @@ export function startTelemetry(o: Deps) {
   const endpoint = telemetryEndpoint(o.config, process.env)
   process.prependListener('uncaughtException', e => { try { o.ledgers.event({ kind: 'crash', who: 'hub', trace: '', detail: crashFingerprint(e, o.code) }) } catch {  } })
   const event = (kind: 'boot' | 'error' | 'shape', detail: string) => o.ledgers.event({ kind, who: 'hub', trace: '', detail })
-  event('boot', lastRunWhy(`${o.dir}/hub.log`))
+  event('boot', lastRunWhy(hubFiles(o.dir).log))
   const lastError = new Map<string, number>()
   tapLog(([first]) => { const c = errorCode(first), now = Date.now(); if (c && now - (lastError.get(c) ?? 0) > 60_000) { lastError.set(c, now); event('error', c) } })
   const shape = () => {

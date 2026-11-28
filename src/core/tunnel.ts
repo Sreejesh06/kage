@@ -1,6 +1,6 @@
 import type { Config, Secrets } from './config.ts'
 import type { Line } from './doctor.ts'
-import { connectorStates } from './connect.ts'
+import { connectorStates, PORTS } from './connect.ts'
 import { SLACK_PATH, SLACK_PORT, slackHttpUsable } from './slack-transport.ts'
 
 type TunnelRoute = { name: 'github' | 'voice' | 'hooks' | 'meeting' | 'siri' | 'sms' | 'slack'; port: number; paths: string[]; reach: 'internet' | 'tailnet' }
@@ -21,20 +21,20 @@ const funnelled = (s: ServeStatus) => { const web = kageWeb(s); return !!web && 
 export function tunnelRoutes({ config, secrets }: { config: Config; secrets: Secrets }): TunnelRoute[] {
   const c = config.connectors, t = config.tripwires, on = connectorStates({ config, secrets })
   const routes: (TunnelRoute | false)[] = [
-    on.github.state === 'on' && { name: 'github', port: c?.github?.port || 8789, paths: ['/github'], reach: 'internet' },
-    on.voice.state === 'on' && { name: 'voice', port: c?.voice?.port || 8787, paths: ['/mcp', '/voice'], reach: 'internet' },
+    on.github.state === 'on' && { name: 'github', port: c?.github?.port || PORTS.github, paths: ['/github'], reach: 'internet' },
+    on.voice.state === 'on' && { name: 'voice', port: c?.voice?.port || PORTS.voice, paths: ['/mcp', '/voice'], reach: 'internet' },
     !!t?.hookPort && t.on !== false && { name: 'hooks', port: t.hookPort, paths: ['/hook'], reach: 'internet' },
-    on.meeting.state === 'on' && { name: 'meeting', port: c?.meeting?.port || 8790, paths: [], reach: 'tailnet' },
-    on.siri.state === 'on' && { name: 'siri', port: c?.siri?.port || 8794, paths: [], reach: 'tailnet' },
-    on.sms.state === 'on' && { name: 'sms', port: c?.sms?.port || 8793, paths: ['/sms'], reach: 'internet' },
+    on.meeting.state === 'on' && { name: 'meeting', port: c?.meeting?.port || PORTS.meeting, paths: [], reach: 'tailnet' },
+    on.siri.state === 'on' && { name: 'siri', port: c?.siri?.port || PORTS.siri, paths: [], reach: 'tailnet' },
+    on.sms.state === 'on' && { name: 'sms', port: c?.sms?.port || PORTS.sms, paths: ['/sms'], reach: 'internet' },
     slackHttpUsable({ config, secrets }) && { name: 'slack', port: SLACK_PORT, paths: [SLACK_PATH], reach: 'internet' },
   ]
   return routes.filter(r => r !== false)
 }
 
 const tailnetPorts = (config: Config) => [
-  { name: 'meeting', port: config.connectors?.meeting?.port || 8790 },
-  { name: 'siri', port: config.connectors?.siri?.port || 8794 },
+  { name: 'meeting', port: config.connectors?.meeting?.port || PORTS.meeting },
+  { name: 'siri', port: config.connectors?.siri?.port || PORTS.siri },
 ]
 
 const CHECK_PATH = '/kage-funnel-check'

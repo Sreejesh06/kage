@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs'
+import { SLACK_API } from '../runtime/config-files.ts'
 import { findPeople, type Person } from '../core/gate.ts'
 import { add, kindOf, ownerPerson, remove, type Entry, pastedId } from '../core/registry.ts'
 import { registryOf, withRegistry } from '../core/config.ts'
@@ -34,7 +35,7 @@ const now = registryOf(config)
 async function slack(method: string, params: Record<string, string>) {
   const token = secrets.slack?.user
   if (!token) die(`No Slack user token saved in ${DIR}. Run kage slack save first.`)
-  const r = await fetch(`https://slack.com/api/${method}?${new URLSearchParams(params)}`, { headers: { Authorization: `Bearer ${token}` } })
+  const r = await fetch(`${SLACK_API}/${method}?${new URLSearchParams(params)}`, { headers: { Authorization: `Bearer ${token}` } })
   return await r.json() as { ok: boolean; error?: string } & Record<string, any>
 }
 const must = async (method: string, params: Record<string, string>) => {

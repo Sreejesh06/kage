@@ -2,7 +2,7 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { topicReader } from './top-topics.ts'
-import { askHub, asOwner, CWD, DIR, inTerminal, settings } from './home.ts'
+import { askHub, asOwner, CWD, DB, DIR, HUB_LOG, inTerminal, settings, SOCK } from './home.ts'
 import { DatabaseSync } from 'node:sqlite'
 import { boardAnswer, boardRows, refusedLine, FOLDED, liveThreadLines, nextRuns, limitLine, pauseLine, type Live, type Row, type State } from '../core/board.ts'
 import { costRows, openWaiting } from '../core/ledgers.ts'
@@ -21,7 +21,6 @@ import { hubAsker } from './top-hub.ts'
 
 const HOME = process.env.HOME!
 const PROJECT = `${HOME}/.claude/projects/${CWD.replace(/[^A-Za-z0-9]/g, '-')}`, topicFor = topicReader(PROJECT)
-const DB = `${DIR}/kage.db`, SOCK = `${DIR}/router.sock`
 const ONCE = process.argv.includes('--once')
 if (!existsSync(DB)) { console.error(`No ${DB} yet: start Kage first.`); process.exit(1) }
 const db = new DatabaseSync(DB, { readOnly: true })
@@ -77,7 +76,7 @@ function refresh(now: number) {
     ledgersAt = now
     try { costs = costRows(ledgerText(db, 'costs')).map(c => ({ at: c.at, usd: c.usd, key: c.key })) } catch {}
     try { waiting = openWaiting(ledgerText(db, 'waiting')) } catch {}
-    hubLog = tail(`${DIR}/hub.log`, 200_000)
+    hubLog = tail(HUB_LOG, 200_000)
   }
   if (now - kageletsAt > 3_000) readKageletRows(now)
   for (const r of board) if (r.state !== 'closed') follow(r.key)

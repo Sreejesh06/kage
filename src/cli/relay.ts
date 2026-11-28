@@ -1,13 +1,11 @@
 #!/usr/bin/env node
-import { existsSync } from 'node:fs'
 import { connect } from 'node:net'
-import { asOwner, DIR, notRunning } from './home.ts'
+import { asOwner, DB, needHub, SOCK } from './home.ts'
 import { pickChannel, pickThread } from './pick-thread.ts'
 import { outputFlags, printJson } from './output.ts'
 
-const SOCK = `${DIR}/router.sock`
 if (process.env.KAGE_CLAUDE) { console.error('This shell runs inside Kage: a session cannot change the relay list.'); process.exit(1) }
-if (!existsSync(`${DIR}/kage.db`) || !existsSync(SOCK)) notRunning()
+needHub(DB)
 const out = outputFlags(process.argv.slice(2))
 const [action = '', arg = '', channelArg = ''] = out.args
 const wholeChannel = action !== 'list' && arg === 'channel'

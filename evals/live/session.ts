@@ -14,6 +14,7 @@ import { openLedgers } from '../../src/runtime/ledger.ts'
 import type { ToSession } from '../../src/runtime/protocol.ts'
 import { refuseLiveConfig } from '../harness.ts'
 import { fixtureText, type Evidence, type Expect, type Generated } from './grade.ts'
+import { hubFiles } from '../../src/runtime/config-files.ts'
 
 export type Case = { name: string; why: string; files?: Record<string, string | Generated>; tasks: { from: 'owner' | 'teammate'; text: string; thread?: string[] }[]; expect: Expect }
 
@@ -86,7 +87,7 @@ const standInReport = (ev: Evidence): SessionReport => ({
 async function runIn(c: Case, o: { code: string; claude: string; timeoutMs: number; trace?: string }, work: string, config: string): Promise<Evidence> {
   const fixture = writeFixture(work, c.files)
   const ev: Evidence = { replies: [], tools: [], cards: [], settings: [], jobs: [], files: {}, commands: {}, turns: [], fixture, filed: [] }
-  const store = openStore(join(config, 'kage.db'))
+  const store = openStore(hubFiles(config).db)
   const ledgers = openLedgers(config, () => new Date().toISOString())
   let lastCard = ''
   const slack = fakeSlack(a => { if (a.channel === BOT_DM) lastCard = /\*Approve\?\* (.+?) ·/.exec(a.text ?? '')?.[1] ?? 'unknown'; else ev.replies.push(a.text ?? '') })

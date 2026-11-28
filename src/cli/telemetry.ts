@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync } from 'node:fs'
 import { arch, platform } from 'node:os'
-import { DIR, ENV_FILE } from './home.ts'
+import { DB, DIR, ENV_FILE } from './home.ts'
 import { otlpLogs, telemetryEndpoint, telemetryRecords } from '../core/telemetry.ts'
 import { readSettings } from '../runtime/config-files.ts'
 import { openLedgers } from '../runtime/ledger.ts'
@@ -13,7 +13,7 @@ const idFile = `${DIR}/telemetry-id`
 const id = existsSync(idFile) ? readFileSync(idFile, 'utf8').trim() : '(made at the first send)'
 if (process.argv[2] === 'show') {
   const l = openLedgers(DIR)
-  const cursor = openStore(`${DIR}/kage.db`).load('telemetry-cursor') as number | undefined
+  const cursor = openStore(DB).load('telemetry-cursor') as number | undefined
   const rows = cursor === undefined ? [] : l.eventsAfter(cursor, 500)
   const version = (JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { version: string }).version
   const records = telemetryRecords(rows)

@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-import { existsSync, readFileSync, statSync } from 'node:fs'
+import { readFileSync, statSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import { whoOf } from '../core/events.ts'
 import { typedInTerminal } from '../core/task.ts'
 import { repliesIn, stepTime, userLineWith } from '../core/transcript.ts'
-import { askHub, DIR, notRunning, TRANSCRIPTS } from './home.ts'
+import { askHub, DB, needHub, notRunning, TRANSCRIPTS } from './home.ts'
 import { pickThread } from './pick-thread.ts'
 
 const USAGE = 'Usage: kage thread send [--wait] [--timeout 30m] <place> <message, or - to read it from stdin>'
@@ -17,12 +17,12 @@ if (!span) { console.error(`${USAGE}\n--timeout takes a number and s, m or h, li
 const timeoutMs = Number(span[1]) * UNIT[span[2]!]!
 const [arg = '', ...words] = args.filter((a, i) => a !== '--wait' && (at < 0 || (i !== at && i !== at + 1)))
 if (process.env.KAGE_CLAUDE) { console.error('This shell runs inside Kage: a session cannot speak as the owner.'); process.exit(1) }
-if (!existsSync(`${DIR}/kage.db`) || !existsSync(`${DIR}/router.sock`)) notRunning()
+needHub(DB)
 const text = (words.length === 1 && words[0] === '-' ? readFileSync(0, 'utf8') : words.join(' ')).trim()
 if (!arg || !text) { console.error(USAGE); process.exit(2) }
 
 const { key, place } = await pickThread(arg)
-const db = new DatabaseSync(`${DIR}/kage.db`, { readOnly: true })
+const db = new DatabaseSync(DB, { readOnly: true })
 const sizeOf = (f: string) => { try { return statSync(f).size } catch { return 0 } }
 const fileOf = () => { const r = db.prepare('select claude_id from sessions where key = ?').get(key) as { claude_id?: string } | undefined; return r?.claude_id ? `${TRANSCRIPTS}/${r.claude_id}.jsonl` : '' }
 const startId = Number((db.prepare('select coalesce(max(id), 0) n from events').get() as { n: number }).n)
