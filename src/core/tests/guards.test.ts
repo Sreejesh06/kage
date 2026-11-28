@@ -48,7 +48,7 @@ describe("an agent's task may read and answer, nothing more", () => {
   })
   test('shell, edits, web, other MCP tools, subagents, posting as the owner and schedules are refused before any card', () => {
     for (const t of ['Bash', 'Edit', 'Write', 'MultiEdit', 'NotebookEdit', 'WebFetch', 'WebSearch', 'Agent', 'Task',
-      'mcp__claude_ai_OmniDimension__dispatchCall', 'mcp__grafana__query_loki_logs', 'mcp__kage__message_people', 'mcp__kage__schedule',
+      'mcp__claude_ai_Dialer__dispatchCall', 'mcp__grafana__query_loki_logs', 'mcp__kage__message_people', 'mcp__kage__schedule',
       'mcp__kage__send_file', 'mcp__kage__delete_message', 'mcp__kage__set_model'])
       assert.match(agentToolRefusal(t, 'agent') ?? '', /only read and answer/, t)
   })

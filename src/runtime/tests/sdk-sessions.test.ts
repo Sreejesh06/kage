@@ -542,7 +542,7 @@ describe('Kage sessions on the Agent SDK', () => {
   test("a trusted teammate's session loads the owner's connectors and may use them; the config folder stays closed (#425)", async () => {
     const run = async (trusted: boolean) => {
       const t = setup({ transcript: true, restartMs: 60_000 })
-      const task = t.task({ fromOwner: false, content: 'Teammate task (UMATE0002, Kevin Test, not the owner): find the contract mail' })
+      const task = t.task({ fromOwner: false, content: 'Teammate task (UMATE0002, Mate Test, not the owner): find the contract mail' })
       if (trusted) task.trusted = 'UMATE0002'
       t.d.task('C1:5.5', task, 0)
       await tick()
@@ -561,7 +561,7 @@ describe('Kage sessions on the Agent SDK', () => {
   test("taking a teammate's trust away ends it at once, even in a turn already running (#435)", async () => {
     const people = { ids: ['UMATE0002'] }
     const t = setup({ transcript: true, restartMs: 60_000, trustedPeople: people })
-    const task = t.task({ fromOwner: false, content: 'Teammate task (UMATE0002, Kevin Test, not the owner): find the contract mail' })
+    const task = t.task({ fromOwner: false, content: 'Teammate task (UMATE0002, Mate Test, not the owner): find the contract mail' })
     task.trusted = 'UMATE0002'
     t.d.task('C1:5.5', task, 0)
     await tick()
@@ -576,7 +576,7 @@ describe('Kage sessions on the Agent SDK', () => {
   test("a tool call after a trusted turn ended does not keep the trust (#435)", async () => {
     const people = { ids: ['UMATE0002'] }
     const t = setup({ transcript: true, restartMs: 60_000, trustedPeople: people })
-    const task = t.task({ fromOwner: false, content: 'Teammate task (UMATE0002, Kevin Test, not the owner): find the contract mail' })
+    const task = t.task({ fromOwner: false, content: 'Teammate task (UMATE0002, Mate Test, not the owner): find the contract mail' })
     task.trusted = 'UMATE0002'
     t.d.task('C1:5.5', task, 0)
     await tick()
@@ -592,7 +592,7 @@ describe('Kage sessions on the Agent SDK', () => {
   })
   test("a trusted teammate's message mid-turn does not raise a plain teammate's running turn (#425)", async () => {
     const t = setup({ transcript: true, restartMs: 60_000 })
-    const opener = t.task({ fromOwner: false, content: 'Teammate task (UMATE0002, Kevin Test, not the owner): hi' })
+    const opener = t.task({ fromOwner: false, content: 'Teammate task (UMATE0002, Mate Test, not the owner): hi' })
     opener.trusted = 'UMATE0002'
     t.d.task('C1:5.5', opener, 0)
     await tick()
@@ -606,7 +606,7 @@ describe('Kage sessions on the Agent SDK', () => {
     await tick()
     r.emit({ type: 'system', subtype: 'session_state_changed', state: 'running' })
     assert.equal(await guard(), 'deny', "a plain teammate's turn in a session a trusted teammate opened")
-    const mid = t.task({ fromOwner: false, content: 'Teammate task (UMATE0002, Kevin Test, not the owner): also this' })
+    const mid = t.task({ fromOwner: false, content: 'Teammate task (UMATE0002, Mate Test, not the owner): also this' })
     mid.trusted = 'UMATE0002'
     t.d.task('C1:5.5', mid, 2)
     await tick()
@@ -616,7 +616,7 @@ describe('Kage sessions on the Agent SDK', () => {
   test("a teammate's agent runs with that teammate's tools; an agent with no person stays read and answer only (#426)", async () => {
     const run = async (person?: string) => {
       const t = setup({ transcript: true, restartMs: 60_000 })
-      const task = t.task({ fromOwner: false, content: 'Teammate task (UMATE0002, Kevin Test\'s agent, not the owner): run the tests' })
+      const task = t.task({ fromOwner: false, content: 'Teammate task (UMATE0002, Mate Test\'s agent, not the owner): run the tests' })
       task.agent = { app: 'A0AGENT02', ...person && { person } }
       t.d.task('C1:5.5', task, 0)
       await tick()
@@ -1669,7 +1669,7 @@ describe('Kage sessions on the Agent SDK', () => {
     await tick()
     const hook = t.sdk.runs[0]!.options.hooks.PreToolUse[0]
     const run = (tool_name: string, tool_input = {}) => hook.hooks[0]({ hook_event_name: 'PreToolUse', tool_name, tool_input }, undefined, { signal: signal() })
-    for (const tool of ['Bash', 'Edit', 'WebFetch', 'mcp__claude_ai_OmniDimension__dispatchCall', 'mcp__kage__message_people'])
+    for (const tool of ['Bash', 'Edit', 'WebFetch', 'mcp__claude_ai_Dialer__dispatchCall', 'mcp__kage__message_people'])
       assert.equal((await run(tool)).hookSpecificOutput?.permissionDecision, 'deny', tool)
     assert.deepEqual(await run('mcp__kage__reply'), {})
     assert.deepEqual(await run('Read', { file_path: '/tmp/readme.md' }), {})

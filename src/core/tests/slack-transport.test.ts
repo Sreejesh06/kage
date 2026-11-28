@@ -18,7 +18,7 @@ describe('what a request to the Slack route means', () => {
   })
 
   test('a slash command form is handed on as slash_commands with its fields', () => {
-    const form = new URLSearchParams({ command: '/truecaller', text: '9876543210', user_id: 'U0TEST1', team_id: 'T0TEST1', response_url: 'https://hooks.slack.test/r' })
+    const form = new URLSearchParams({ command: '/lookup', text: '9876543210', user_id: 'U0TEST1', team_id: 'T0TEST1', response_url: 'https://hooks.slack.test/r' })
     assert.deepEqual(slackRequest(FORM, form.toString()), { kind: 'dispatch', name: 'slash_commands', body: Object.fromEntries(form) })
   })
 

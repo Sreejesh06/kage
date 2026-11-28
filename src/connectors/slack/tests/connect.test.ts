@@ -539,7 +539,7 @@ describe("a listed agent's post runs with its person's trust, never the owner's 
       const client = {
         auth: { test: async () => ({ team_id: 'TTEST', user_id: 'UTEST1' }) },
         conversations: { open: async () => ({ channel: { id: 'DTEST' } }), history: async () => ({ messages: [] }), info: async () => ({ channel: { name: 'general' } }), replies: async () => ({ messages: [] }) },
-        users: { info: async (o: { user: string }) => ({ user: { real_name: o.user === 'UTEST1' ? 'Ryu Test' : 'Kevin Test' } }) },
+        users: { info: async (o: { user: string }) => ({ user: { real_name: o.user === 'UTEST1' ? 'Ryu Test' : 'Mate Test' } }) },
         chat: { getPermalink: async () => ({ permalink: '' }) },
         reactions: { add: async () => ({ ok: true }), remove: async () => ({ ok: true }) },
       }
@@ -560,7 +560,7 @@ describe("a listed agent's post runs with its person's trust, never the owner's 
   test("a teammate's agent gets that teammate's trust", async () => {
     const t = await agentTask(['A0AGENT02:UMATE0002'], 'UMATE0002', 'A0AGENT02')
     assert.equal(senderOf(t), 'teammate')
-    assert.match(t.content, /^Teammate task \(UMATE0002, Kevin Test's agent, not the owner\): /)
+    assert.match(t.content, /^Teammate task \(UMATE0002, Mate Test's agent, not the owner\): /)
   })
 
   test('with one app listed under two people, the post runs as the agent of the person whose token posted it', async () => {

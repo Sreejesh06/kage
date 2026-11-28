@@ -77,7 +77,7 @@ function socketTransport() {
 
 describe('a slash command and a button press reach the same handlers in both modes', () => {
   test('a slash command gets the same answer from listenForCommands over Socket Mode and over HTTP', async () => {
-    const commands = new Map([['/truecaller', '/bin/true']])
+    const commands = new Map([['/lookup', '/bin/true']])
     const o = { user: fakeClient([]) as never, team: TEAM, commands, ledgers: { add: () => {} } as never }
     const socket = socketTransport()
     listenForCommands(socket.transport, o)

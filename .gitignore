@@ -1,3 +1,15 @@
 node_modules
 slack-manifest.json
 dist/
+.DS_Store
+.env
+.env.*
+!.env.example
+*.log
+*.pem
+*.key
+secrets.json
+session.env
+coverage/
+.claude/settings.local.json
+CLAUDE.local.md
