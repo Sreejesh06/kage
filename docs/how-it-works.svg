@@ -23,11 +23,9 @@
   </defs>
   <rect width="880" height="300" rx="16" fill="var(--bg)"/>
 
-  <!-- Your machine: a quiet bracket over cards 2 and 3 -->
   <path d="M332 52 L332 44 L852 44 L852 52" fill="none" stroke="var(--line)" stroke-width="1.5"/>
   <text x="592" y="34" text-anchor="middle" class="sans s">On your machine</text>
 
-  <!-- 1 You, in Slack -->
   <rect x="28" y="64" width="212" height="132" rx="12" class="card"/>
   <text x="48" y="94" class="sans step">1</text>
   <text x="64" y="94" class="sans h">You, in Slack</text>
@@ -38,7 +36,6 @@
   <path d="M246 130 L 326 130" class="wire"/>
   <text x="286" y="118" text-anchor="middle" class="sans step">Socket Mode</text>
 
-  <!-- 2 Kage hub -->
   <rect x="332" y="64" width="232" height="132" rx="12" class="card"/>
   <text x="352" y="94" class="sans step">2</text>
   <text x="368" y="94" class="sans h">Kage hub</text>
@@ -48,7 +45,6 @@
 
   <path d="M570 130 L 614 130" class="wire"/>
 
-  <!-- 3 Claude Code -->
   <rect x="620" y="64" width="232" height="132" rx="12" class="card"/>
   <text x="640" y="94" class="sans step">3</text>
   <text x="656" y="94" class="sans h">Claude Code</text>
@@ -56,7 +52,6 @@
   <text x="640" y="150" class="sans s">your skills, tools and</text>
   <text x="640" y="172" class="sans s">access</text>
 
-  <!-- 4 the answer comes back -->
   <path d="M736 204 L736 244 L134 244 L134 206" class="back"/>
   <text x="440" y="270" text-anchor="middle" class="sans s"><tspan class="step">4</tspan>  The answer, in the same thread</text>
 </svg>

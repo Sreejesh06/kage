@@ -18,7 +18,7 @@ jobs:
           path: pages
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 22.18
+          node-version-file: .node-version
       - run: node docs/site/build.mjs docs/concepts pages/docs/index.html
       - name: Push to gh-pages if anything changed
         working-directory: pages

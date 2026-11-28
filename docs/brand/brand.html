@@ -1,11 +1,9 @@
 <!doctype html>
-<!-- Source of Kage's logo and README hero (the Cast design language). Regenerate the PNGs with: ./docs/brand/render.sh -->
 <meta charset="utf-8">
 <title>Kage brand</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&display=swap">
 <style>@font-face { font-family: "Geist Pixel Square"; src: url("fonts/GeistPixel-Square.woff2") format("woff2"); }</style>
 <style>
-/* Cast: day is light (you are here), night is dark (Kage works alone). Serif is you, mono is Kage. Orange only means "needs you". */
 :root { --light: #f2efe9; --shade: #16140f; --mid: #6d675e; --signal: #ff4f00;
   --you: "Geist Pixel Square", "JetBrains Mono", monospace; --kage: "JetBrains Mono", ui-monospace, monospace; }
 .night { --light: #121110; --shade: #efe9df; --mid: #a19b91; }
@@ -14,7 +12,6 @@ html, body { background: transparent; }
 section { display: none; }
 section:target { display: block; }
 
-/* The cast: the same letters, flipped onto the ground and slanted away from the light. */
 .cast { position: relative; display: inline-block; line-height: 1; }
 .cast .shadow { position: absolute; left: 0; top: 0; white-space: nowrap; color: var(--shade); opacity: .4;
   transform-origin: 0 82%; transform: scaleY(calc(-1 * var(--len))) skewX(calc(-1 * var(--skew)));
@@ -30,11 +27,9 @@ section:target { display: block; }
 .hero .tag { position: absolute; left: 56px; bottom: 40px; font: 400 1rem/1.7 var(--kage); color: var(--mid); }
 </style>
 
-<!-- App icon, as on the Cast page. 96 units, rendered at 512 px. -->
 <section id="icon-light"><svg viewBox="0 0 96 96" width="512" height="512"><rect width="96" height="96" rx="20" fill="#f2efe9"/><text x="26" y="66" font-family="Geist Pixel Square" font-size="64" fill="#16140f">k</text><text x="26" y="66" font-family="Geist Pixel Square" font-size="64" fill="#16140f" opacity=".85" transform="translate(0 66) scale(1 -0.42) skewX(-52) translate(0 -66)">k</text></svg></section>
 <section id="icon-dark"><svg viewBox="0 0 96 96" width="512" height="512"><rect width="96" height="96" rx="20" fill="#121110"/><text x="26" y="66" font-family="Geist Pixel Square" font-size="64" fill="#efe9df">k</text><text x="26" y="66" font-family="Geist Pixel Square" font-size="64" fill="#efe9df" opacity=".5" transform="translate(0 66) scale(1 -0.42) skewX(-52) translate(0 -66)">k</text></svg></section>
 
-<!-- README hero: what you typed, its evening shadow, and the work Kage did in it. -->
 <template id="hero">
   <div class="hero">
     <span class="cast word">kage<span class="shadow" style="--len:.4; --skew:56deg">kage</span></span>
@@ -51,7 +46,6 @@ section:target { display: block; }
 </template>
 <section id="hero-light"></section>
 <section id="hero-dark" class="night"></section>
-<!-- Social preview for the Pages site (og:image), the hero at 1200 x 630. -->
 <section id="og"></section>
 <style>#og .hero { width: 1200px; height: 630px; } #og .say { top: 190px; font-size: 6.2rem; }</style>
 <script>

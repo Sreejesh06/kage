@@ -16,14 +16,12 @@ async def main():
     profile.mkdir(parents=True)
     (home / '.config' / 'kage').mkdir(parents=True)
     hub_port, page_port = free_port(), free_port()
-    # A copy, so the check can change its version on disk the way a git pull would.
     EXT = home / 'extension'
     shutil.copytree(ROOT / 'extension', EXT, ignore=shutil.ignore_patterns('tests'))
     env_file = home / '.config' / 'kage' / 'env'
     env_file.write_text(f'KAGE_NAME=kage\nKAGE_BROWSER_PORT={hub_port}\n')
     env = {**os.environ, 'HOME': str(home)}
     env.setdefault('PLAYWRIGHT_BROWSERS_PATH', str(Path(os.environ['HOME']) / '.cache' / 'ms-playwright'))
-    # Stand-ins for open and pbcopy, so pairing never opens the tester's own Chrome and Finder or takes their clipboard.
     stubs = home / 'bin'
     stubs.mkdir()
     for c in ['open', 'pbcopy', 'xdg-open', 'google-chrome', 'chromium', 'wl-copy', 'xclip', 'xsel']:
@@ -36,7 +34,7 @@ async def main():
     check = subprocess.Popen(['node', str(Path(__file__).parent / 'check.ts')], cwd=ROOT, env={**env, 'KAGE_E2E_TOKEN': token, 'KAGE_E2E_PORT': str(hub_port), 'KAGE_E2E_EXT': str(EXT)})
     try:
         async with async_playwright() as p:
-            os.environ['HOME'] = str(home)   # Chromium looks for the pairing helper under this home
+            os.environ['HOME'] = str(home)
             ctx = await p.chromium.launch_persistent_context(str(profile), channel='chromium', headless=True,
                 args=[f'--disable-extensions-except={EXT}', f'--load-extension={EXT}'])
             page = await ctx.new_page()

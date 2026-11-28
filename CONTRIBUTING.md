@@ -4,7 +4,7 @@
 
 ```sh
 npm ci              # once
-npm test            # every *.test.ts under src/core/, src/connectors/, src/runtime/, src/cli/ and tests/
+npm test            # every test file the test script in package.json lists
 npm run typecheck   # tsc --noEmit
 ```
 

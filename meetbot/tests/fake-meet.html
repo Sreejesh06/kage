@@ -1,15 +1,11 @@
 <!doctype html>
 <meta charset="utf-8">
 <title>Fake Meet</title>
-<!-- A stand-in for Google Meet's page, shaped like the parts page.js reads: the lobby, the waiting screen,
-     the call with participant tiles, chat, captions that grow and get revised, and the end screen.
-     Tests drive it through window.fake. It is not Meet: the live check is a real call. -->
 <style>body { font: 14px sans-serif } .hide { display: none }</style>
 <div id="lobby">
   <input type="text" aria-label="Your name" placeholder="Your name">
   <button id="ask"><span>Ask to join</span></button>
 </div>
-<!-- Meet's first-visit question, over the lobby: it takes every click until answered. -->
 <div id="media" role="dialog" style="position: fixed; inset: 0; background: #0008">
   <p>Do you want people to see and hear you in the meeting?</p>
   <button id="allow">Allow microphone and camera</button>
@@ -33,10 +29,8 @@
   window.fake = { name: '', sent: [], mic: null, admitted: false, captions: false }
   $('#ask').onclick = async () => {
     fake.name = $('#lobby input').value
-    // Meet asks for the microphone when it joins; keep what it got to check it is Kage's track.
     const s = await navigator.mediaDevices.getUserMedia({ audio: true })
     fake.mic = s.getAudioTracks().length
-    // What the call would hear from Kage: the loudest sample on its mic track so far.
     const ac = new AudioContext(), an = ac.createAnalyser(), buf = new Float32Array(2048)
     ac.createMediaStreamSource(s).connect(an)
     fake.peak = 0
@@ -52,7 +46,6 @@
   $('#leave').onclick = () => show('ended')
   fake.end = () => show('ended')
   fake.alone = () => { for (const t of document.querySelectorAll('[data-participant-id]')) if (t.id !== 'me') t.remove() }
-  // A caption block: the speaker's name, then the text, which a later say() on the same block grows or rewrites.
   fake.say = (speaker, text, block) => {
     let b = block && document.getElementById(block)
     if (!b) {

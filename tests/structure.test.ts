@@ -92,22 +92,43 @@ test('an export is used outside its file: by another source file, or by its own 
   check('unusedExports', unused, DEBT.unusedExports)
 })
 
+const SLASHED = /^\s*(\/\/|\/\*|\*\s|\*$)|  \/\/ /
+const HASHED = /^\s*#(?!!)|\s{2,}#\s/
+const COMMENTS: Record<string, RegExp | 'prose'> = {
+  ts: SLASHED, js: SLASHED, mjs: SLASHED, swift: SLASHED,
+  sh: HASHED, yml: HASHED, yaml: HASHED, py: HASHED, toml: HASHED, gitignore: HASHED,
+  html: /<!--|^\s*(\/\/|\/\*)|  \/\/ /,
+  json: /^\s*(\/\/|\/\*)/, svg: /<!--/,
+  md: 'prose', txt: 'prose', plist: 'prose', png: 'prose', jpg: 'prose', woff2: 'prose', 'node-version': 'prose',
+}
+const syntaxOf = (f: string, firstLine: string) => {
+  const name = f.split('/').pop()!
+  if (name.startsWith('LICENSE')) return 'prose'
+  if (!name.includes('.')) return !firstLine.startsWith('#!') ? undefined : /\bnode\b/.test(firstLine) ? SLASHED : HASHED
+  return COMMENTS[name.split('.').pop()!]
+}
+const tracked = execFileSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' }).split('\n').filter(f => f && existsSync(`${root}/${f}`) && !(f.startsWith('docs/') && f.endsWith('.ts')))
+const codeFiles = tracked.map(f => ({ f, body: readFileSync(`${root}/${f}`, 'utf8') })).flatMap(({ f, body }) => {
+  const syntax = syntaxOf(f, body.split('\n', 1)[0]!)
+  return syntax === 'prose' ? [] : [{ f, body, syntax }]
+})
+
+test('every tracked file has a known comment syntax, so a new kind of file cannot hide comments', () => {
+  assert.deepEqual(codeFiles.filter(c => !c.syntax).map(c => c.f), [], 'add its extension to COMMENTS in tests/structure.test.ts')
+})
+
 test('code has no comments: names say what code does, and the why lives in the commit and the ADRs', () => {
-  const tracked = (...globs: string[]) => execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', ...globs], { cwd: root, encoding: 'utf8' }).split('\n').filter(Boolean)
-  const slashed = tracked('*.ts', '*.js', '*.mjs', '*.swift').filter(f => !(f.startsWith('docs/') && f.endsWith('.ts')))
-  const hashed = tracked('*.sh', '.github/workflows/*.yml')
-  const comment = (f: string) => hashed.includes(f) ? /^\s*#(?!!)|\s{2,}#\s/ : /^\s*(\/\/|\/\*|\*\s|\*$)|  \/\/ /
   const kept = /compat: remove after|@ts-|written by ks setup/
-  const commented = [...slashed, ...hashed].filter(f => readFileSync(`${root}/${f}`, 'utf8').split('\n').some(l => comment(f).test(l) && !kept.test(l)))
+  const commented = codeFiles.filter(({ body, syntax }) => syntax && body.split('\n').some(l => syntax.test(l) && !kept.test(l))).map(c => c.f)
   check('commented', [...new Set(commented.map(f => f.includes('/') ? `${f.split('/')[0]}/` : f))], DEBT.commented)
 })
 
-test('code marked "compat: remove after <date>" is gone by that date', () => {
+test('code marked "compat: remove after <date>" is gone by that date, and every compat marker has a date', () => {
   const today = new Date().toISOString().slice(0, 10)
-  const shell = execFileSync('git', ['ls-files', '*.sh'], { cwd: root, encoding: 'utf8' }).split('\n').filter(Boolean)
-  for (const f of shell) if (!text.has(f)) text.set(f, readFileSync(`${root}/${f}`, 'utf8'))
-  const due = [...files, ...shell].flatMap(f => [...text.get(f)!.matchAll(/compat: remove after (\d{4}-\d{2}-\d{2})/g)].filter(m => m[1]! < today).map(m => `${f} (${m[1]})`))
+  const due = codeFiles.flatMap(({ f, body }) => [...body.matchAll(/compat: remove after (\d{4}-\d{2}-\d{2})/g)].filter(m => m[1]! < today).map(m => `${f} (${m[1]})`))
   assert.deepEqual(due, [], 'past their removal date: delete the compat code')
+  const undated = codeFiles.filter(({ body, syntax }) => syntax && body.split('\n').some(l => syntax.test(l) && /\bcompat:/.test(l) && !/compat: remove after \d{4}-\d{2}-\d{2}/.test(l))).map(c => c.f)
+  assert.deepEqual(undated, [], 'write compat markers as "compat: remove after <yyyy-mm-dd>"')
 })
 
 const FULL_ENV_CHILDREN = ['src/hub/phone-owner.ts', 'src/cli/call.ts', 'src/cli/doctor/context.ts', 'src/runtime/release.ts']
