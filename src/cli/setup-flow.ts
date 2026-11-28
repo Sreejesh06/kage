@@ -54,7 +54,7 @@ async function name(): Promise<string> {
 }
 
 async function slackApp(nameIs: string) {
-  const r = sh(['app', nameIs])
+  const r = sh(['slack', 'app', nameIs])
   const url = r.out.split('\n').find(l => l.startsWith('https://')) ?? ''
   if (!r.ok || !url) stop(r.out || 'Could not make the Slack app link.')
   const lines = [
@@ -124,7 +124,7 @@ async function save(nameIs: string): Promise<void> {
   let slots: SlackSlots = {}
   for (;;) {
     slots = await tokens(slots)
-    const r = sh(['save', nameIs], `${SLOTS.map(([k]) => slots[k]).join(' ')}\n`)
+    const r = sh(['slack', 'save', nameIs], `${SLOTS.map(([k]) => slots[k]).join(' ')}\n`)
     if (r.ok) { done('Tokens', 'ok'); return }
     const bad = r.out.match(/\((xapp|xoxp|xoxb)-\) rejected/)?.[1]
     if (!keys || !bad) stop(r.out.split('\n').filter(Boolean).pop() ?? 'Slack refused the tokens.')

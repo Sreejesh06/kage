@@ -7,7 +7,7 @@ import { chainCap, dailyCap, totalCap } from '../core/kagelets/view.ts'
 import type { Config } from '../core/config.ts'
 import { log } from '../runtime/log.ts'
 import { costCap } from '../runtime/kagelets/cost-cap.ts'
-import { kageletsDir, migrateKagelets, pauseKagelet, readKagelets, writeJob } from '../runtime/kagelets/files.ts'
+import { kageletsDir, pauseKagelet, readKagelets, writeJob } from '../runtime/kagelets/files.ts'
 import { kageletIncidents } from '../runtime/kagelets/incidents.ts'
 import { newLines } from '../runtime/transcript-tail.ts'
 import { transcriptSteps } from '../core/transcript.ts'
@@ -69,7 +69,6 @@ function capPaused(o: Options, rows: KageletRow[], name: string, why: string) {
 
 function sync(h: Hub, now: number) {
   const { o, dir, g } = h, { store, ledgers } = o
-  migrateKagelets(dir)
   h.incidents.stalls(now)
   let files = readKagelets(dir)
   if (!o.hasSdk() && files.length) { if (!g.refused) log('kagelets need the Agent SDK runner (harness.runtime is not tmux), so none runs'); g.refused = true; files = [] }

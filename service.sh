@@ -63,20 +63,6 @@ WantedBy=default.target
 EOF
 }
 
-# compat: remove after 2026-12-15: the hub that start.sh ran in tmux stops before the service starts: a new hub that finds it answering would exit.
-stop_old_tmux() {
-  if command -v tmux >/dev/null && tmux has-session -t "=$NAME" 2>/dev/null; then
-    tmux kill-session -t "=$NAME" && echo "Stopped the old tmux session $NAME."
-  fi
-}
-remove_old_login_item() {
-  local old="$HOME/Library/LaunchAgents/dev.kage.start.plist"
-  if [[ -f $old ]] && grep -q "$DIR/start.sh" "$old"; then
-    launchctl bootout "$GUI/dev.kage.start" 2>/dev/null || true
-    rm -f "$old" && echo "Removed the old login item (dev.kage.start)."
-  fi
-}
-
 on() {
   [[ "$DIR$ENV_FILE$WORK$PATH$NODE" =~ [\'\"\\\&\<\>] ]] && { echo "Move kage, its config folder or harness.cwd, and every PATH folder, to paths without quotes, backslashes, & or angle brackets." >&2; exit 1; }
   [[ -n $NODE ]] || { echo "node is not on PATH." >&2; exit 1; }
@@ -87,16 +73,13 @@ on() {
     || { echo "npm ci failed: run it in $DIR and read the error." >&2; exit 1; }
   case "$(kind)" in
     launchd)
-      stop_old_tmux
       mkdir -p "$(dirname "$PLIST")"
       plist_text >"$PLIST"
       launchctl bootout "$GUI/$LABEL" 2>/dev/null || true
       for _ in {1..50}; do launchctl print "$GUI/$LABEL" >/dev/null 2>&1 || break; sleep 0.2; done
       launchctl bootstrap "$GUI" "$PLIST"
-      echo "On: macOS keeps $NAME running and starts it at login (LaunchAgent $LABEL)."
-      remove_old_login_item ;;
+      echo "On: macOS keeps $NAME running and starts it at login (LaunchAgent $LABEL)." ;;
     systemd)
-      stop_old_tmux
       mkdir -p "$(dirname "$UNIT_FILE")"
       unit_text >"$UNIT_FILE"
       systemctl --user daemon-reload

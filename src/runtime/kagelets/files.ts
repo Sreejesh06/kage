@@ -36,15 +36,3 @@ export function pauseKagelet(dir: string, name: string, paused: boolean, now = D
   writeJob(dir, name, next)
   return paused ? `${name} is paused within a minute. Its file stays; resume it to run it again.` : `${name} runs again within a minute, from its next scheduled time.`
 }
-
-// compat: remove after 2027-01-16
-export function migrateKagelets(dir: string) {
-  const move = (from: string, name: string, to: string) => {
-    try { if (!stat(to) && ownFolder(dir, name, true)) renameSync(from, to) } catch {}
-  }
-  const old = `${dir}/memory`
-  if (plainDir(old)) for (const name of readdirSync(old).filter(n => NAME.test(n) && plainDir(`${old}/${n}`))) move(`${old}/${name}`, name, `${dir}/${name}/memory`)
-  let files: string[] = []
-  try { files = readdirSync(dir).filter(f => f.endsWith('.md') && NAME.test(f.slice(0, -3)) && !!stat(`${dir}/${f}`)?.isFile()) } catch {}
-  for (const f of files) move(`${dir}/${f}`, f.slice(0, -3), jobPath(dir, f.slice(0, -3)))
-}

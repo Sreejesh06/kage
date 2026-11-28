@@ -77,21 +77,6 @@ People|relay|allow <place or key>, allow channel <#name or id>, deny <same> or l
 People|trust|list or revoke <id>|Show what Kage learned from your yeses, one line per teammate, kind and reach. revoke takes one back. Money, deletes, outside sends, production writes and secrets always ask|kage trust list
 People|call||Kage phones you, and the call can do anything you can (needs KAGE_CALL_COMMAND)|kage call'
 
-# old name|new name. An old name still runs for one release and says its new name on stderr. compat: remove after 2026-12-31
-RENAMED='app|slack app
-save|slack save
-connect|connector list
-claude-login|login
-reload|config reload
-set|config set
-schedules|schedule list
-watch|thread follow
-attach|thread attach
-tell|thread send
-add|person add
-remove|person rm
-list|person list'
-
 help_for() {
   if [[ -n ${2:-} && $2 != -* ]] && printf '%s\n' "$COMMANDS" | awk -F'|' -v n="$1 $2" '$2==n {f=1} END {exit !f}'; then cmd_help "$1 $2"; else cmd_help "$1"; fi
 }
@@ -123,8 +108,6 @@ cmd_completion() {
 cmd_help() {
   local B= R=; [[ -t 1 ]] && B=$'\033[1m' R=$'\033[0m'
   if [[ -n "${1:-}" ]]; then
-    local now; now="$(printf '%s\n' "$RENAMED" | awk -F'|' -v n="$1" '$1==n {print $2}')"
-    [[ -z $now ]] || set -- "$now"
     local rows; rows="$(printf '%s\n' "$COMMANDS" | awk -F'|' -v n="$1" '$2==n || index($2, n" ")==1')"
     [[ -n $rows ]] || unknown "${1%% *}"
     while IFS='|' read -r _ n a d e; do printf "${B}kage %s${R} %s\n  %s\n  Example: %s\n" "$n" "$a" "$d" "$e"; done <<<"$rows"
@@ -154,9 +137,7 @@ quiet_first() {
 }
 
 kage_name() { NAME="$(cfg_get name)"; NAME="${NAME:-kage}"; }
-# compat: remove after 2026-12-15: a hub started before the service existed runs in a tmux session (start.sh). kage service on moves it.
-old_tmux() { command -v tmux >/dev/null && tmux has-session -t "=$NAME" 2>/dev/null; }
-running() { kage_name; ./service.sh running 2>/dev/null || old_tmux; }
+running() { kage_name; ./service.sh running 2>/dev/null; }
 LOG="$(dirname "$ENV_FILE")/hub.log"
 
 cmd_start() {
@@ -174,7 +155,6 @@ cmd_stop() {
   kage_name
   quiet_first stop "$@"
   if ./service.sh installed; then ./service.sh stop
-  elif old_tmux; then tmux kill-session -t "=$NAME"
   else says "I'm not running."; return 0; fi
   says "Stopped. I'll keep your place in every thread."
   quietly "I stay down until kage start or your next login."
@@ -261,8 +241,7 @@ cmd_logs() {
   if [[ -z "${1:-}" || "${1:-}" == -f ]]; then [[ -f $LOG ]] || die "No hub log yet: $LOG"; exec node src/cli/watch.ts --hub; fi
   local n="$1"; [[ $n =~ ^[0-9]+$ ]] || die "kage logs follows the log live. Give a number, like kage logs 200, to print that many lines and exit"
   if [[ -f $LOG ]]; then tail -n "$n" "$LOG"; return; fi
-  old_tmux || { echo "No hub log yet. Start it: kage start"; return 1; }
-  tmux capture-pane -p -J -t "=$NAME:router" -S - | grep -v '^$' | tail -n "$n"
+  echo "No hub log yet. Start it: kage start"; return 1
 }
 
 valid_name() {
@@ -371,17 +350,6 @@ cmd_claude_login() {
 
 
 [[ "${1:-}" == --version ]] && { cmd_version; exit 0; }
-renamed_to="$(printf '%s\n' "$RENAMED" | awk -F'|' -v n="${1:-}" '$1==n {print $2}')"
-if [[ -n $renamed_to ]]; then
-  tells "kage $1 is now kage $renamed_to. The old name stops working after the next release."
-  case "$1 ${2:-} ${3:-}" in
-    "connect  "*|"connect --"*) set -- connector list "${@:2}" ;;
-    "connect "*" off") set -- connector off "$2" "${@:4}" ;;
-    connect*) set -- connector on "${@:2}" ;;
-    *) set -- $renamed_to "${@:2}" ;;
-  esac
-fi
-
 for a in "$@"; do [[ $a == -h || $a == --help ]] && { [[ $1 == "$a" || $1 == help ]] && cmd_help || help_for "$@"; exit 0; }; done
 
 

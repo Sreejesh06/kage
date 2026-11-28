@@ -89,7 +89,7 @@ Write logs to stderr only. In a tmux pane, stdout carries the channel protocol, 
 
 | Folder or file | Holds |
 |---|---|
-| `hub.ts` | The hub's entry, run by the service: the log file's size, the boot count and the crash-loop DM, then `src/hub/router.ts`. Node modules only, so a bad pull is still caught. It stays at the root because every install's service runs this path. `start.sh` only forwards old login items to `kage start`, until 2026-12-15. |
+| `hub.ts` | The hub's entry, run by the service: the log file's size, the boot count and the crash-loop DM, then `src/hub/router.ts`. Node modules only, so a bad pull is still caught. It stays at the root because every install's service runs this path. |
 | `src/hub/router.ts` | The hub, loaded by `hub.ts`: wires connectors, the dispatcher, the runner and the store. Its header names the few rules still in it. |
 | `src/hub/config.ts` | Reads the settings files and makes the Slack clients. Only `src/hub/router.ts`, `plugin/server.ts` and `src/cli/` import it; everything else logs through `src/runtime/log.ts`. |
 | `src/hub/updates.ts` | The hub's own code: the version it runs, the restart into newer code or changed settings, the auto-update to origin's stable tag, and the release the owner's hub makes. |

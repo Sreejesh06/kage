@@ -1,11 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { openStore } from '../../store.ts'
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
-import { execFileSync } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { costCap } from '../cost-cap.ts'
-import { migrateKagelets, pauseKagelet, readKagelets, writeJob } from '../files.ts'
+import { pauseKagelet, readKagelets, writeJob } from '../files.ts'
 import { kageletManager, readCommand, type Manage } from '../manager.ts'
 import { ownerNotes } from '../notes.ts'
 import { grantCard } from '../../tools/kagelet-tools.ts'
@@ -88,39 +87,11 @@ test('the folder reads as name and text per kagelet folder with a job.md, and a 
   assert.deepEqual(readKagelets(dir), [{ name: 'deploys', text: 'x' }])
 })
 
-test('the old layout moves into one folder per kagelet, memory too, and a rerun changes nothing', () => {
-  const dir = mkdtempSync(`${tmpdir()}/spec-`)
-  writeFileSync(`${dir}/deploys.md`, 'job one')
-  writeFileSync(`${dir}/alerts.md`, 'job two')
-  mkdirSync(`${dir}/memory/deploys/.proposals`, { recursive: true })
-  writeFileSync(`${dir}/memory/deploys/notes.md`, 'a note')
-  writeFileSync(`${dir}/memory/deploys/.proposals/p1.json`, '{}')
-  const outside = mkdtempSync(`${tmpdir()}/outside-`)
-  writeFileSync(`${outside}/owner.md`, 'private')
-  symlinkSync(outside, `${dir}/memory/alerts`)
-  migrateKagelets(dir)
-  assert.equal(readFileSync(`${dir}/deploys/job.md`, 'utf8'), 'job one')
-  assert.equal(readFileSync(`${dir}/deploys/memory/notes.md`, 'utf8'), 'a note')
-  assert.ok(existsSync(`${dir}/deploys/memory/.proposals/p1.json`))
-  assert.equal(readFileSync(`${dir}/alerts/job.md`, 'utf8'), 'job two')
-  assert.ok(!existsSync(`${dir}/alerts/memory`))
-  assert.equal(readFileSync(`${outside}/owner.md`, 'utf8'), 'private')
-  assert.ok(lstatSync(`${dir}/memory/alerts`).isSymbolicLink())
-  assert.deepEqual(readKagelets(dir).map(f => f.name).sort(), ['alerts', 'deploys'])
-  const tree = () => execFileSync('find', [dir, '-print'], { encoding: 'utf8' }).split('\n').sort().join('\n')
-  const before = tree()
-  migrateKagelets(dir)
-  assert.equal(tree(), before)
-})
-
-test('a kagelet folder that is a link is never read, moved into, written through or removed through', () => {
+test('a kagelet folder that is a link is never read, written through or removed through', () => {
   const dir = mkdtempSync(`${tmpdir()}/spec-`)
   const outside = mkdtempSync(`${tmpdir()}/outside-`)
   writeFileSync(`${outside}/job.md`, file().text)
   symlinkSync(outside, `${dir}/foo`)
-  writeFileSync(`${dir}/foo.md`, 'old job')
-  mkdirSync(`${dir}/memory/foo`, { recursive: true }); writeFileSync(`${dir}/memory/foo/a.md`, 'note')
-  migrateKagelets(dir)
   assert.deepEqual(readdirSync(outside), ['job.md'])
   assert.deepEqual(readKagelets(dir), [])
   assert.match(pauseKagelet(dir, 'foo', true), /no kagelet/i)
@@ -128,27 +99,6 @@ test('a kagelet folder that is a link is never read, moved into, written through
   assert.equal(readFileSync(`${outside}/job.md`, 'utf8'), file().text)
   mkdirSync(`${dir}/bar`); symlinkSync(`${outside}/job.md`, `${dir}/bar/job.md`)
   assert.deepEqual(readKagelets(dir), [])
-})
-
-test('a plain file in a kagelet\'s place stops only that move, never the sync', () => {
-  const dir = mkdtempSync(`${tmpdir()}/spec-`)
-  writeFileSync(`${dir}/foo`, 'not a folder')
-  writeFileSync(`${dir}/foo.md`, 'job')
-  mkdirSync(`${dir}/memory/foo`, { recursive: true })
-  writeFileSync(`${dir}/ok.md`, 'job ok')
-  migrateKagelets(dir)
-  assert.equal(readFileSync(`${dir}/ok/job.md`, 'utf8'), 'job ok')
-})
-
-test('a half-done move finishes, and a job.md written meanwhile wins over the old file', () => {
-  const dir = mkdtempSync(`${tmpdir()}/spec-`)
-  mkdirSync(`${dir}/deploys/memory`, { recursive: true })
-  writeFileSync(`${dir}/deploys.md`, 'old')
-  mkdirSync(`${dir}/alerts`); writeFileSync(`${dir}/alerts/job.md`, 'new')
-  writeFileSync(`${dir}/alerts.md`, 'stale')
-  migrateKagelets(dir)
-  assert.equal(readFileSync(`${dir}/deploys/job.md`, 'utf8'), 'old')
-  assert.equal(readFileSync(`${dir}/alerts/job.md`, 'utf8'), 'new')
 })
 
 test('pausing by name rewrites only that file, keeps it, and says when nothing matches', () => {

@@ -78,7 +78,7 @@ describe('kage save writes the tokens to secrets.json, private, and keeps the ot
   test('tokens replace the old ones; the name is set; other settings stay; both files are 600', async () => {
     const w = world()
     writeFileSync(w.env, 'KAGE_NAME=old\nSLACK_BOT_TOKEN=xoxb-OLD\nKAGE_TEAMMATES=UTEST2\n', { mode: 0o644 })
-    const r = await w.run(['save', 'kagetest'], 'xapp-TEST xoxp-TEST xoxb-TEST\n')
+    const r = await w.run(['slack', 'save', 'kagetest'], 'xapp-TEST xoxp-TEST xoxb-TEST\n')
     assert.equal(r.code, 0, r.out)
     const secrets = JSON.parse(readFileSync(join(w.conf, 'secrets.json'), 'utf8'))
     assert.deepEqual(secrets.slack, { app: 'xapp-TEST', user: 'xoxp-TEST', bot: 'xoxb-TEST' })
@@ -91,7 +91,7 @@ describe('kage save writes the tokens to secrets.json, private, and keeps the ot
   })
   test('on a new machine it creates both files from nothing', async () => {
     const w = world()
-    const r = await w.run(['save', 'kagetest'], 'xapp-TEST xoxp-TEST xoxb-TEST\n')
+    const r = await w.run(['slack', 'save', 'kagetest'], 'xapp-TEST xoxp-TEST xoxb-TEST\n')
     assert.equal(r.code, 0, r.out)
     assert.equal(JSON.parse(readFileSync(join(w.conf, 'config.json'), 'utf8')).name, 'kagetest')
   })
