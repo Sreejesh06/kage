@@ -25,32 +25,7 @@ const teammatesFrom = (p: Parts): Teammate[] | undefined => {
   const all = [...(p.user ?? []).map(user => ({ user, ...(p.trusted?.includes(user) && { trusted: true as const }) })), ...(p.email ?? []).map(email => ({ email }))]
   return all.length ? all : undefined
 }
-const arrayOr = (v: unknown): any[] => (Array.isArray(v) ? v : [])
-export const oldPeopleShape = (raw: any) => arrayOr(raw?.people?.teammates).some(t => typeof t === 'string') || raw?.people?.trusted !== undefined || raw?.connectors?.email?.teammateEmails !== undefined
-export function mergeTeammateEmails(listed: Teammate[], userOfEmail: Record<string, string>) {
-  const teammates = listed.map(t => ({ ...t })), moved: { email: string; user: string }[] = []
-  for (const entry of listed) {
-    const owner = entry.email && !entry.user ? teammates.find(t => t.user === userOfEmail[entry.email!] && !t.email) : undefined
-    if (!owner) continue
-    owner.email = entry.email
-    teammates.splice(teammates.findIndex(t => !t.user && t.email === entry.email), 1)
-    moved.push({ email: entry.email!, user: owner.user! })
-  }
-  return { teammates, moved }
-}
-const foldOldPeople = (raw: any) => {
-  const people = raw?.people, mail = raw?.connectors?.email
-  if (!oldPeopleShape(raw)) return raw
-  const { trusted, ...keptPeople } = people ?? {}
-  const { teammateEmails, ...keptMail } = mail ?? {}
-  const listed = arrayOr(people?.teammates), trustedIds = arrayOr(trusted)
-  const emails = arrayOr(teammateEmails).map(e => String(e).trim()).filter(isAddress)
-  const objects = listed.filter(t => typeof t !== 'string').map(t => (trustedIds.includes(t?.user) ? { ...t, trusted: true } : t))
-  const teammates = [...objects, ...(teammatesFrom({ user: listed.filter(t => typeof t === 'string'), trusted: trustedIds, email: emails }) ?? [])]
-  return { ...raw, people: { ...keptPeople, ...(teammates.length && { teammates }) }, ...(mail && { connectors: { ...raw.connectors, email: keptMail } }) }
-}
-
-export const Config = z.preprocess(foldOldPeople, z.strictObject({
+export const Config = z.strictObject({
   version: z.literal(1),
   name: z.string().optional(),
   owner: z.strictObject({ channel: z.enum(['slack', 'whatsapp']).optional() }).optional(),
@@ -95,7 +70,7 @@ export const Config = z.preprocess(foldOldPeople, z.strictObject({
     commands: z.record(z.string().regex(/^\/[a-z][a-z0-9-]{1,30}$/), z.string().regex(/^\/\S+$/)).optional(),
   }).optional(),
   unknown: z.record(z.string(), z.string().nullable()).optional(),
-}))
+})
 export type Config = z.infer<typeof Config>
 export type KeyRoute = NonNullable<Config['sessionKeys']>[string]
 
@@ -104,7 +79,6 @@ const secretsOf = <L extends z.ZodType>(sec: L) => z.strictObject({
   aws: z.strictObject({ accessKeyId: sec, secretAccessKey: sec }).optional(),
   voiceToken: sec, siriToken: sec, githubSecret: sec, githubAppKey: sec, githubToken: sec, meetingToken: sec, browserToken: sec, jevKey: sec, voiceAgentKey: sec, claudeToken: sec, twilioAuthToken: sec, telnyxApiKey: sec,
   waha: z.record(z.string().regex(/^[A-Z][A-Z0-9_]*$/), z.string()).optional(),
-  cartesiaKey: sec,   // compat: remove after 2026-12-15 (Cartesia speech is gone; an old secrets.json still holds it, and the schema is strict)
   unknown: z.record(z.string(), z.string()).optional(),
 })
 export const Secrets = secretsOf(z.string().nullable().optional())

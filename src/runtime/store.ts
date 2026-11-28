@@ -1,4 +1,3 @@
-import { existsSync, readFileSync, renameSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import { isJobLane, parseSessionKey, threadOfJobLane, type Conversation } from '../core/conversations.ts'
 import type { Schedule } from '../core/cron.ts'
@@ -283,16 +282,6 @@ function stateOf(db: DatabaseSync) {
   save(name: string, value: unknown) {
     if (value === undefined) db.prepare('delete from state where name = ?').run(name)
     else db.prepare('insert into state (name, value) values (?, ?) on conflict (name) do update set value = excluded.value').run(name, JSON.stringify(value))
-  },
-  importState(files: Record<string, string>) {
-    for (const [name, file] of Object.entries(files)) {
-      if (!existsSync(file)) continue
-      try {
-        const value = JSON.parse(readFileSync(file, 'utf8'))
-        db.prepare('insert into state (name, value) values (?, ?) on conflict (name) do nothing').run(name, JSON.stringify(value))
-        renameSync(file, `${file}.imported-${Date.now()}`)
-      } catch (e) { console.error(`kage: could not import ${file}, left in place:`, e) }
-    }
   },
   }
 }

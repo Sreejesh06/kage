@@ -6,8 +6,6 @@ A key that is absent has its default. A dotted name such as `harness.maxSessions
 
 An older install had one `~/.config/kage/env` file. On its first start with this version, Kage reads it with a fixed table, writes both JSON files, and renames it to `env.imported-<time>`. It deletes that file 7 days after a clean start. A line the table does not know goes under `unknown` in `config.json` (a secret-looking one keeps its value in `secrets.json`), and Kage DMs you its name.
 
-A `config.json` that still keeps teammates, trusted people and teammate emails in three lists is rewritten once into the one `people.teammates` list, and the old file is kept as `config.json.before-tidy-<time>` for 7 days.
-
 To list every key:
 
 ```sh

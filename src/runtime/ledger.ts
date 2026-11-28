@@ -1,6 +1,5 @@
-import { existsSync, readdirSync, readFileSync, renameSync } from 'node:fs'
 import { hubFiles } from './config-files.ts'
-import { DatabaseSync, type StatementSync } from 'node:sqlite'
+import { DatabaseSync } from 'node:sqlite'
 import { log } from './log.ts'
 import { lastTotals, trailEvent, trailLine, tsvRow, turnCost, type Tokens } from '../core/ledgers.ts'
 import { eventRow, whoOf, type EventKind, type KageEvent } from '../core/events.ts'
@@ -8,7 +7,6 @@ import { COST_FLAG } from '../core/kagelets/kagelet.ts'
 import { postedEvent } from '../core/post-kinds.ts'
 
 type LedgerName = 'flags' | 'issue-reports' | 'waiting' | 'posted' | 'prod-actions' | 'costs' | 'runs' | 'commands' | 'reports' | 'db-reads' | 'grants' | 'verdicts' | 'card-verdicts' | 'boots' | 'trust-steps' | 'trust-shadow'
-const NAMES: LedgerName[] = ['waiting', 'posted', 'prod-actions', 'costs', 'runs', 'commands', 'reports', 'db-reads', 'grants', 'verdicts']
 export type Ledgers = ReturnType<typeof openLedgers>
 
 function schema(db: DatabaseSync) {
@@ -23,33 +21,8 @@ function schema(db: DatabaseSync) {
     at text not null, kind text not null, who text not null, trace text not null, chain text not null,
     detail text not null, transcript text not null
   ); create index if not exists events_at on events (at)`)
-  db.exec('create table if not exists ledger_imported (file text primary key)')
 }
 
-function importFile(db: DatabaseSync, dir: string, name: LedgerName, f: string, insert: StatementSync) {
-  db.exec('begin immediate')
-  try {
-    if (!db.prepare('select 1 from ledger_imported where file = ?').get(f)) {
-      for (const line of readFileSync(`${dir}/${f}`, 'utf8').split('\n').filter(Boolean)) {
-        const [at = '', ...cells] = line.split('\t')
-        insert.run(name, at, JSON.stringify(cells))
-      }
-      db.prepare('insert into ledger_imported (file) values (?)').run(f)
-    }
-    db.exec('commit')
-  } catch (e) { try { db.exec('rollback') } catch {} throw e }
-  renameSync(`${dir}/${f}`, `${dir}/${f.replace('.importing-', '.imported-')}`)
-}
-
-function importTsv(db: DatabaseSync, dir: string, insert: StatementSync) {
-  for (const name of NAMES) {
-    const file = `${dir}/${name}.tsv`
-    try { if (existsSync(file)) renameSync(file, `${file}.importing-${process.pid}-${Date.now()}`) } catch {}
-    for (const f of readdirSync(dir).filter(f => f.startsWith(`${name}.tsv.importing-`))) {
-      try { importFile(db, dir, name, f, insert) } catch (e) { log('ledger import failed', f, e) }
-    }
-  }
-}
 
 function rowEvent(name: LedgerName, cells: string[], event: (e: Parameters<typeof eventRow>[0]) => void, kind?: string) {
   const post = name === 'posted' ? postedEvent(cells, kind) : undefined
@@ -79,7 +52,6 @@ export function openLedgers(dir: string, now = () => new Date().toISOString(), t
   schema(db)
   const insert = db.prepare('insert into ledger (name, at, cells) values (?, ?, ?)')
   const insertEvent = db.prepare('insert into events (at, kind, who, trace, chain, detail, transcript) values (?, ?, ?, ?, ?, ?, ?)')
-  importTsv(db, dir, insert)
 
   const event = (e: Parameters<typeof eventRow>[0]) => {
     const r = eventRow(e)

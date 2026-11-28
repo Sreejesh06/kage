@@ -28,7 +28,7 @@ import { mayStop, senderOf } from '../core/gate.ts'
 import { readRoutesFor } from './read-routes.ts'
 import { asksOtherAgents, foreignAgentTags } from '../core/agents.ts'
 import { Dispatcher, mixRunners, startFailedNote } from '../core/sessions.ts'
-import { hubFiles, setKey, sweepKeptCopies, tidyPeople } from '../runtime/config-files.ts'
+import { hubFiles, setKey, sweepKeptCopies } from '../runtime/config-files.ts'
 import { configWatcher } from '../runtime/config-watch.ts'
 import { DEFAULT_MODEL } from '../core/config.ts'
 import { PORTS } from '../core/connect.ts'
@@ -109,7 +109,6 @@ const SSM_SOCK = `${DIR}/ssm.sock`, SSM_SHIM = `${CODE}/src/cli/ssm-plugin-shim`
 const ssm = ssmRelay({ path: SSM_SOCK, plugin: findPlugin(undefined, [SSM_SHIM]), trusted: relayOk, turnOf: key => store.relayOk(key) ? undefined : sdk?.turnOf(key), log })
 const KEYS_SOCK = `${DIR}/keys.sock`
 const keys = keyProxy({ path: KEYS_SOCK, routes: config.sessionKeys ?? {}, trusted: relayOk, log })
-store.importState({ afk: `${DIR}/afk.json`, 'github-threads': `${DIR}/github-threads.json`, 'mail-threads': `${DIR}/mail-threads.json` })
 const ledgers = openLedgers(DIR, undefined, line => log(line), (name, cells) => { if (name === 'posted' && cells[3]) runs.posted(cells[3]) })
 const runs = runEvents(ledgers, randomUUID)
 const trust = trustFor({ store, ledgers, mode: () => config.trust?.mode ?? 'shadow' })
@@ -370,7 +369,6 @@ listenForSessions(HUB.sock, d, { ownerKey: OWNER_KEY, ...replies, failed, health
 
 await slack.start()
 try { for (const f of sweepKeptCopies(ENV_FILE)) log(`deleted ${f}, 7 days after it was kept`) } catch (e) { log(`could not sweep old settings files: ${e}`) }
-void tidyPeople(ENV_FILE, email => user.users.lookupByEmail({ email }).then(r => r.user?.id)).then(done => { if (done) { log(`config.json now lists teammates in one list, ${done.moved.length} email(s) moved onto Slack users; old file kept as ${done.backup}`); void owner.say(ownerLines.peopleTidied(done.backup, done.moved, done.unchecked)) } }).catch(e => log(`could not tidy config.json: ${e}`))
 startupNotes({ dir: DIR, code: CODE, version: VERSION, envFile: ENV_FILE, store, say: owner.say, tokens: { user: secrets.slack?.user, bot: secrets.slack?.bot } })
 store.prune(Date.now() - 7 * 86_400_000)
 kag.routes.replay(Date.now()); kag.needs.replay(Date.now())

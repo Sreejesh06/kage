@@ -1,6 +1,6 @@
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs'
+import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -186,32 +186,6 @@ describe('saved state: what a connector keeps across a restart (AFK, GitHub and 
     assert.deepEqual(b.load('afk'), { until: 5, watch: { 'C1:5.5': 1 } })
     b.save('afk', undefined)
     assert.equal(b.load('afk'), undefined)
-  })
-  test('an old JSON file moves in once and is kept beside as .imported', () => {
-    const dir = tmp()
-    writeFileSync(`${dir}/github-threads.json`, '{"acme/app#12":"100.1"}')
-    const s = openStore(':memory:')
-    s.importState({ 'github-threads': `${dir}/github-threads.json` })
-    assert.deepEqual(s.load('github-threads'), { 'acme/app#12': '100.1' })
-    assert.equal(existsSync(`${dir}/github-threads.json`), false)
-    assert.equal(readdirSync(dir).filter(f => f.startsWith('github-threads.json.imported-')).length, 1)
-  })
-  test('a row already saved wins over a file left by a crash, and the file is cleared', () => {
-    const dir = tmp()
-    const s = openStore(':memory:')
-    s.save('afk', { until: 9 })
-    writeFileSync(`${dir}/afk.json`, '{"until":1}')
-    s.importState({ afk: `${dir}/afk.json` })
-    assert.deepEqual(s.load('afk'), { until: 9 })
-    assert.equal(existsSync(`${dir}/afk.json`), false)
-  })
-  test('a file that is not JSON is left where it is, and nothing is saved', () => {
-    const dir = tmp()
-    writeFileSync(`${dir}/mail-threads.json`, '{"half')
-    const s = openStore(':memory:')
-    s.importState({ 'mail-threads': `${dir}/mail-threads.json` })
-    assert.equal(s.load('mail-threads'), undefined)
-    assert.equal(existsSync(`${dir}/mail-threads.json`), true)
   })
 })
 

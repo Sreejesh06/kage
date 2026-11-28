@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { badValue, Config, fromEnv, mergeTeammateEmails, oldPeopleShape, Secrets, SecretsFile, settingTier } from '../core/config.ts'
+import { badValue, Config, fromEnv, Secrets, SecretsFile, settingTier } from '../core/config.ts'
 import { failedSecrets, lazySecrets, type SecretCommand } from '../core/secret-commands.ts'
 import { parseEnv } from '../core/settings.ts'
 
@@ -64,26 +64,6 @@ export function importLegacy(envFile: string, now = new Date()): string | undefi
   return to
 }
 
-export async function tidyPeople(envFile: string, userOfEmail: (email: string) => Promise<string | undefined>, now = new Date()) {
-  const f = files(envFile)
-  if (!existsSync(f.config)) return undefined
-  const before = readFileSync(f.config, 'utf8')
-  if (!oldPeopleShape(json(before))) return undefined
-  const config = parse(Config, f.config)
-  const found: Record<string, string> = {}
-  let unchecked = 0
-  for (const t of config.people?.teammates ?? []) {
-    const user = t.email && !t.user ? await userOfEmail(t.email).catch(() => { unchecked++; return undefined }) : undefined
-    if (user) found[t.email!] = user
-  }
-  if (readFileSync(f.config, 'utf8') !== before) return undefined
-  const { teammates, moved } = mergeTeammateEmails(config.people?.teammates ?? [], found)
-  const backup = `config.json.before-tidy-${stamp(now)}`
-  writeFileSync(join(f.dir, backup), before, { mode: 0o600 })
-  write(f.config, checked(Config, 'config.json', { ...config, people: { ...config.people, ...(teammates.length && { teammates }) } }))
-  return { backup, moved, unchecked }
-}
-
 export function syncWaha(envFile: string): boolean {
   const f = files(envFile), file = join(f.dir, 'waha', '.env')
   const s = existsSync(f.secrets) ? parse(SecretsFile, f.secrets) : {}
@@ -101,7 +81,7 @@ export function syncWaha(envFile: string): boolean {
 
 export function sweepKeptCopies(envFile: string, now = new Date()): string[] {
   const f = files(envFile)
-  const prefixes = [`${envFile.split('/').pop()}.imported-`, 'config.json.before-tidy-']
+  const prefixes = [`${envFile.split('/').pop()}.imported-`]
   const gone: string[] = []
   for (const name of readdirSync(f.dir)) {
     const prefix = prefixes.find(p => name.startsWith(p))

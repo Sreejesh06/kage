@@ -1,6 +1,6 @@
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs'
+import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { costRecorder, openLedgers, runEvents } from '../ledger.ts'
 import { costRows } from '../../core/ledgers.ts'
@@ -30,42 +30,6 @@ describe('the ledgers live in kage.db, and read back as the TSV text the parsers
     hub.add('posted', ['C1', '1.1', 'bot', 'k'])
     pane.add('posted', ['C1', '2.2', 'bot', 'k'])
     assert.equal(hub.text('posted').split('\n').filter(Boolean).length, 2)
-  })
-  test('an old TSV file is moved in once, ahead of new rows, then renamed so it is never read twice', () => {
-    const d = dir()
-    writeFileSync(`${d}/costs.tsv`, '2026-11-01T00:00:00.000Z\tC1:5.5\t0.5\t0.5\n')
-    const l = openLedgers(d, () => '2026-11-09T00:00:00.000Z')
-    l.add('costs', ['C1:5.5', '0.25', '0.75'])
-    assert.equal(l.text('costs'), '2026-11-01T00:00:00.000Z\tC1:5.5\t0.5\t0.5\n2026-11-09T00:00:00.000Z\tC1:5.5\t0.25\t0.75\n')
-    assert.equal(existsSync(`${d}/costs.tsv`), false)
-    assert.equal(readdirSync(d).filter(f => f.startsWith('costs.tsv.imported-')).length, 1)
-    assert.equal(openLedgers(d).text('costs').split('\n').filter(Boolean).length, 2)
-  })
-  test('a crash midway through an import neither loses nor doubles rows', () => {
-    const d = dir()
-    writeFileSync(`${d}/posted.tsv.importing-1-1`, '2026-11-01T00:00:00.000Z\tC1\t1.1\tbot\tk\n')
-    assert.equal(openLedgers(d).text('posted').split('\n').filter(Boolean).length, 1)
-    writeFileSync(`${d}/posted.tsv.importing-1-1`, '2026-11-01T00:00:00.000Z\tC1\t1.1\tbot\tk\n')
-    assert.equal(openLedgers(d).text('posted').split('\n').filter(Boolean).length, 1)
-    assert.equal(existsSync(`${d}/posted.tsv.importing-1-1`), false)
-  })
-  test('a pane on old code that writes a fresh file after the move gets its rows moved in too', () => {
-    const d = dir()
-    writeFileSync(`${d}/waiting.tsv`, '2026-11-01T00:00:00.000Z\topen\tk\tl\tfirst\n')
-    openLedgers(d).close()
-    writeFileSync(`${d}/waiting.tsv`, '2026-11-02T00:00:00.000Z\topen\tk\tl\tsecond\n')
-    assert.match(openLedgers(d).text('waiting'), /first\n.*second\n$/s)
-  })
-  test('an import file that cannot be read is skipped and rolled back, so the next file and new rows still land for every opener', () => {
-    const d = dir()
-    mkdirSync(`${d}/costs.tsv.importing-1-1`)
-    writeFileSync(`${d}/posted.tsv.importing-1-2`, '2026-11-01T00:00:00.000Z\tC1\t1.1\tbot\tk\n')
-    const l = openLedgers(d, () => '2026-11-09T00:00:00.000Z')
-    l.add('waiting', ['open', 'k', 'l', 'new'])
-    const other = openLedgers(d)
-    assert.equal(other.text('posted').split('\n').filter(Boolean).length, 1)
-    assert.match(other.text('waiting'), /\tnew\n$/)
-    assert.equal(existsSync(`${d}/costs.tsv.importing-1-1`), true)
   })
   test('the opener hears each row added, with its cells as written', () => {
     const got: string[] = []
