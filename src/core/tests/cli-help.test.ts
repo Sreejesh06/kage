@@ -92,4 +92,21 @@ describe('a mistyped command gets the closest real one', () => {
   test('a start shared by several names is no answer', () => {
     assert.equal(suggest('st', names), undefined)
   })
+  const nested = ['setup', 'slack app', 'slack save', 'config list', 'connector list', 'status']
+  test('a bare verb of one noun is suggested with its noun', () => {
+    assert.equal(suggest('app', nested), 'slack app')
+    assert.equal(suggest('sav', nested), 'slack save')
+  })
+  test('a bare verb several nouns share is no answer', () => {
+    assert.equal(suggest('list', nested), undefined)
+  })
+})
+
+describe('kage with an unknown word', () => {
+  const kage = (...args: string[]) => spawnSync('bash', [new URL('../../../setup.sh', import.meta.url).pathname, ...args], { encoding: 'utf8', env: { ...process.env, NO_COLOR: '1', KAGE_CLAUDE: '' } })
+  test('never suggests the word back, and names the noun of a verb', () => {
+    const r = kage('app')
+    assert.equal(r.status, 2)
+    assert.match(r.stderr, /No command "app"\. Did you mean kage slack app\?/)
+  })
 })

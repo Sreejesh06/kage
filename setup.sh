@@ -123,7 +123,9 @@ cmd_help() {
 }
 
 unknown() {
-  local guess; guess="$(node -e 'import("./src/core/cli-help.ts").then(m=>{const s=m.suggest(process.argv[1],process.argv.slice(2));if(s)console.log(s)})' "$1" $(printf '%s\n' "$COMMANDS" | cut -d'|' -f2) 2>/dev/null || true)"
+  local names=() name guess
+  while IFS= read -r name; do names+=("$name"); done < <(cut -d'|' -f2 <<<"$COMMANDS")
+  guess="$(node -e 'import("./src/core/cli-help.ts").then(m=>{const s=m.suggest(process.argv[1],process.argv.slice(2));if(s)console.log(s)})' "$1" "${names[@]}" 2>/dev/null || true)"
   printf 'No command "%s".%s Run kage help for the list.\n' "$1" "${guess:+ Did you mean kage $guess?}" >&2
   exit 2
 }

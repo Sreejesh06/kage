@@ -12,10 +12,11 @@ const distance = (a: string, b: string) => {
 
 export function suggest(word: string, names: string[]): string | undefined {
   const w = word.toLowerCase()
-  const starts = names.filter(n => n.startsWith(w))
+  const keys = (n: string) => [n, n.split(' ').at(-1)!]
+  const starts = names.filter(n => keys(n).some(k => k.startsWith(w)))
   if (w.length >= 3 && starts.length === 1) return starts[0]
   if (starts.length > 1) return undefined
-  const scored = names.map(n => ({ n, d: distance(w, n) })).filter(s => s.d <= 2).sort((a, b) => a.d - b.d)
+  const scored = names.map(n => ({ n, d: Math.min(...keys(n).map(k => distance(w, k))) })).filter(s => s.d <= 2).sort((a, b) => a.d - b.d)
   if (!scored.length || (scored[1] && scored[1].d === scored[0]!.d)) return undefined
   return scored[0]!.n
 }
