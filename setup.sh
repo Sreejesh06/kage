@@ -57,6 +57,7 @@ Watch|schedule pause|<id>|Stop a job running and keep it, with its state|kage sc
 Watch|schedule resume|<id>|Run a paused job again|kage schedule resume ab12cd34
 Watch|schedule tune|<id> --cron, --probe, --ignore, --reads, --writes or --needs|Change a job in place|kage schedule tune ab12cd34 --cron "*/10 * * * *"
 Watch|top||The live console: every thread, its feed, attach and stop, by mouse or keys|kage top
+Watch|mem show|[--json]|Why this machine is slow: RAM pressure, swapping now, CPU, disk and the processes with the most resident memory, measured over one second. Works with no hub running|kage mem show
 Watch|thread list|[--json]|Every thread Kage has, newest first: place, key, live state and last activity|kage thread list
 Watch|thread follow|[place or key] [--replies]|Follow every step every session takes, as it happens: every thread, or only the threads with exactly that place or key. --replies prints only replies|kage thread follow dm --replies
 Watch|thread attach|[place or link]|Take a thread into this terminal, by its place or its Slack link in quotes; Kage gets it back when you quit|kage thread attach "https://example.slack.com/archives/C0123ABC/p1700000000123456"
@@ -409,6 +410,10 @@ case "${1:-}" in
   release) node src/cli/release.ts "${@:2}" ;;
   dream) node src/cli/dream.ts "${@:2}" ;;
   top) node src/cli/top.ts "${@:2}" ;;
+  mem) case "${2:-show}" in
+      show) node src/cli/mem.ts "${@:3}" ;;
+      *) verbs mem ;;
+    esac ;;
   thread) case "${2:-}" in
       list) node src/cli/threads.ts "${@:3}" ;;
       follow) node src/cli/watch.ts "${@:3}" ;;

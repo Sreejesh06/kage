@@ -50,6 +50,13 @@ test('stats --json gives the numbers behind kage stats', () => {
   assert.equal(s.perDay.length, 3)
   assert.deepEqual(s.runs, { started: 0, ended: 0, refusals: 0 })
 })
+test('mem show --json gives a versioned snapshot over a real interval, with no hub running', () => {
+  const s = json('mem', 'show') as { schema: number; intervalMs: number; status: string; metrics: Record<string, { unit?: string; missing?: string; source: string }> }
+  assert.equal(s.schema, 1)
+  assert.ok(s.intervalMs >= 900, String(s.intervalMs))
+  assert.ok(['ok', 'partial', 'unavailable'].includes(s.status))
+  for (const [name, m] of Object.entries(s.metrics)) assert.ok(m.source && (m.unit || m.missing), name)
+})
 test('--json may come before the key or name', () => {
   for (const args of [['config', 'get', '--json', 'harness.maxSessions'], ['config', 'get', 'harness.maxSessions', '--jq', '.key'], ['cost', '--json', '7']]) {
     const r = kage(...args)
