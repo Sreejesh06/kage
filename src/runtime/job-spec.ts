@@ -13,7 +13,7 @@ type HookUrl = ((id: string) => string | undefined) | undefined
 export function jobFromSpec(a: JobSpec, hookUrl: HookUrl, folder: string, extra: (string | undefined)[] = []): { job: NewJob; token?: string } | string {
   if (!a.cron && !a.on_channel && !a.hook) return 'give one of cron, on_channel or hook'
   if (+!!a.cron + +!!a.on_channel + +!!a.hook > 1) return 'a job has one trigger: cron, on_channel or hook'
-  if (a.probe && !a.cron) return 'a probe needs a clock cron'
+  if (a.probe && !a.cron && !a.on_channel) return 'a probe needs a clock cron or on_channel'
   if (a.hook && !hookUrl?.('<id>')) return 'webhook jobs are off: the owner sets tripwires.hookPort first'
   const token = a.hook ? randomBytes(24).toString('hex') : undefined
   const trigger: Trigger | undefined = a.on_channel
@@ -33,7 +33,7 @@ export function jobFromSpec(a: JobSpec, hookUrl: HookUrl, folder: string, extra:
 
 export function jobSetLine(job: NewJob, token: string | undefined, hookUrl: HookUrl): string {
   const t = job.trigger
-  if (t?.kind === 'channel') return `Kage schedule ${job.id} set, wakes on a post in channel ${t.channel}${t.match !== undefined ? ` matching ${t.match}` : ''}${t.bots ? ', bots included' : ''}. No model runs until a post matches.`
+  if (t?.kind === 'channel') return `Kage schedule ${job.id} set, wakes on a post in channel ${t.channel}${t.match !== undefined ? ` matching ${t.match}` : ''}${t.bots ? ', bots included' : ''}${(t.probe ?? job.probe) ? `, and runs ${(t.probe ?? job.probe)!.command}` : ''}. No model runs until a post matches.`
   if (token) return `Kage schedule ${job.id} set, wakes on a call to its webhook. Shown once, give both to whoever sends the calls:\nURL: ${hookUrl!(job.id)}\nToken: ${token}\nSend: POST with the header "Authorization: Bearer <token>".`
   if (job.cron === REPLY) return `Watching: job ${job.id} runs each time someone writes in this thread, for 7 days. Kept by Kage: it survives restarts.`
   const next = nextRun(job.cron, new Date(), 366 * 24 * 3600_000)

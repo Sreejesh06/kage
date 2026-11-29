@@ -27,3 +27,10 @@ test('any other tool shows one field per line, long text kept whole', () => {
     'channel_id: C1\nmessage: Hi team\n  line 2\nunfurl: false\nblocks: [1]',
   )
 })
+
+test('a schedule with a probe shows the pinned command with real line breaks ahead of the trigger', () => {
+  assert.equal(
+    approvalPreview('mcp__kage__schedule', { on_channel: { channel: 'CTEST9', match: '^ERROR' }, probe: { command: 'cd /srv &&\n./read.sh "prod"', reads: ['/var/log/app.log'] }, prompt: 'triage it' }),
+    'command: cd /srv &&\n  ./read.sh "prod"\nreads: ["/var/log/app.log"]\non_channel: {"channel":"CTEST9","match":"^ERROR"}\nprompt: triage it',
+  )
+})

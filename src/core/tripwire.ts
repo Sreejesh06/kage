@@ -5,11 +5,11 @@ export type Probe = { command: string; pins: Record<string, string>; ignore: str
 export type JobState = { missing?: string[]; shadow?: Shadow; fp?: string; last?: string; fails: number; refused?: string; undelivered?: true; blocked?: number; pending?: { text: string; f: Record<string, string | number>; tries: number; dm?: true } }
 export type Trigger =
   | { kind: 'probe'; probe: Probe }
-  | { kind: 'channel'; channel: string; match?: string; bots: boolean }
+  | { kind: 'channel'; channel: string; match?: string; bots: boolean; probe?: Probe }
   | { kind: 'hook'; tokenHash: string }
 export const triggerLine = (t: Trigger) =>
   t.kind === 'probe' ? `probe: ${t.probe.command}`
-    : t.kind === 'channel' ? `watches ${t.channel}${t.match ? ` for /${t.match}/` : ''}${t.bots ? ', bots too' : ', every post by a person'}`
+    : t.kind === 'channel' ? `watches ${t.channel}${t.match ? ` for /${t.match}/` : ''}${t.bots ? ', bots too' : ', every post by a person'}${t.probe ? `, probe: ${t.probe.command}` : ''}`
       : 'webhook'
 
 export const hookTokenHash = (token: string) => createHash('sha256').update(token).digest('hex')

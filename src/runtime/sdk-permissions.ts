@@ -18,15 +18,29 @@ export const senderNow = (o: Pick<SdkOptions, 'trustedNow'>, s: { sender?: Sende
   s.sender !== 'trusted' ? s.sender : s.turn.some(x => x.task.trusted) && s.turn.every(x => !x.task.trusted || (o.trustedNow?.(x.task.trusted) ?? true)) ? 'trusted' : 'teammate'
 
 export const denyAll = (s: Session) => { for (const done of [...s.asks.values()]) done('deny') }
+const approvedProbe = new WeakMap<Session, string>()
+const record = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
+const channelProbe = (i: Record<string, unknown>) => {
+  const c = i.on_channel, p = i.probe
+  return record(c) && record(p) ? JSON.stringify([c.channel, c.match, c.bots, p.command, p.ignore, p.reads, p.writes]) : undefined
+}
+const allowDeferred = (s: Session, name: string, input: Record<string, unknown>) => {
+  const p = name === 'mcp__kage__schedule' ? channelProbe(input) : undefined
+  if (p) approvedProbe.set(s, p)
+  return Promise.resolve({ behavior: 'allow' as const, updatedInput: input })
+}
 
 export function canUse({ o }: Hub, key: string, s: Session): CanUseTool {
-  return (name, input, x) => o.grantOf?.(key)
-    ? Promise.resolve(grantRefusal(name, o.grantOf(key)!, input, o.allowOf?.(key)) ? { behavior: 'deny' as const, message: 'A kagelet approves nothing. Say in the thread what you needed and why: your manager decides.' }
-      : { behavior: 'allow' as const, updatedInput: input })
-    : (ALLOWED.includes(name) && !eventNeedsCard(name, input, senderNow(o, s))) || SLACK_READS.includes(name) || (name === 'mcp__kage__manage_kagelet' && (input.action === 'save' || input.action === 'revoke')) ? Promise.resolve({ behavior: 'allow' as const, updatedInput: input })
-    : s.turn.some(x => senderOf(x.task) === 'agent') ? Promise.resolve({ behavior: 'deny' as const, message: "An agent's task may only read and answer: no card goes to the owner." }) : o.deferred?.take(key, name, input, Date.now()) ? Promise.resolve({ behavior: 'allow' as const, updatedInput: input })
-    : o.deferred && s.turn.length ? defer({ o }, key, s, name, x.title ?? x.description ?? '', input)
-    : ask({ o }, key, s, name, x.title ?? x.description ?? '', input, x.signal)
+  return (name, input, x) => {
+    if (name === 'mcp__kage__schedule') approvedProbe.delete(s)
+    return o.grantOf?.(key)
+      ? Promise.resolve(grantRefusal(name, o.grantOf(key)!, input, o.allowOf?.(key)) ? { behavior: 'deny' as const, message: 'A kagelet approves nothing. Say in the thread what you needed and why: your manager decides.' }
+        : { behavior: 'allow' as const, updatedInput: input })
+      : (ALLOWED.includes(name) && !eventNeedsCard(name, input, senderNow(o, s))) || SLACK_READS.includes(name) || (name === 'mcp__kage__manage_kagelet' && (input.action === 'save' || input.action === 'revoke')) ? Promise.resolve({ behavior: 'allow' as const, updatedInput: input })
+      : s.turn.some(x => senderOf(x.task) === 'agent') ? Promise.resolve({ behavior: 'deny' as const, message: "An agent's task may only read and answer: no card goes to the owner." }) : o.deferred?.take(key, name, input, Date.now()) ? allowDeferred(s, name, input)
+      : o.deferred && s.turn.length ? defer({ o }, key, s, name, x.title ?? x.description ?? '', input)
+      : ask({ o }, key, s, name, x.title ?? x.description ?? '', input, x.signal)
+  }
 }
 
 export function preToolUse({ o }: Hub, key: string, s: Session): HookCallback {
@@ -44,10 +58,13 @@ export function preToolUse({ o }: Hub, key: string, s: Session): HookCallback {
 }
 
 export function ask({ o }: Pick<Hub, 'o'>, key: string, s: Session, tool: string, description: string, input: Record<string, unknown>, signal: AbortSignal) {
+  const cp = channelProbe(input)
+  if (tool === 'schedule' && cp && approvedProbe.get(s) === cp) { approvedProbe.delete(s); return Promise.resolve({ behavior: 'allow' as const, updatedInput: input }) }
   const id = requestId()
   return new Promise<{ behavior: 'allow'; updatedInput: Record<string, unknown> } | { behavior: 'deny'; message: string }>(resolve => {
     const done = (b: 'allow' | 'deny') => {
       s.asks.delete(id)
+      if (b === 'allow' && tool === 'mcp__kage__schedule' && cp) approvedProbe.set(s, cp)
       resolve(b === 'allow' ? { behavior: 'allow', updatedInput: input } : { behavior: 'deny', message: 'The owner did not approve this.' })
     }
     if (signal.aborted) return done('deny')

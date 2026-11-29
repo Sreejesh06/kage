@@ -242,14 +242,14 @@ describe("a session's Kage tools", () => {
     assert.equal((await s.call('schedule', { cron: '*/15 * * * *', prompt: 'p', model: 'haiku' })).isError, undefined)
     assert.equal(s.jobs[0].model, 'haiku')
   })
-  test('a schedule has exactly one trigger, a probe only on a clock, and a twin with both of its prompts', async () => {
+  test('a schedule has exactly one trigger, a probe only on a clock or channel watch, and a twin with both of its prompts', async () => {
     const s = setup()
     s.t.onTask(s.task())
     const at = { channel: 'C1', thread_ts: '5.5', prompt: 'check the queue' }
     const refused = async (a: Record<string, unknown>) => (await s.call('schedule', { ...at, ...a })).text
     assert.equal(await refused({}), 'give one of cron, on_channel or hook')
     assert.equal(await refused({ cron: '0 10 * * *', hook: true }), 'a job has one trigger: cron, on_channel or hook')
-    assert.equal(await refused({ on_channel: { channel: 'C2' }, probe: { command: 'date' } }), 'a probe needs a clock cron')
+    assert.equal(await refused({ hook: true, probe: { command: 'date' } }), 'a probe needs a clock cron or on_channel')
     assert.equal(await refused({ cron: '0 10 * * *', shadow_of: 'j1' }), 'a twin needs both shadow_of and live_prompt')
     assert.deepEqual(s.jobs, [])
   })
@@ -362,6 +362,32 @@ describe("a session's Kage tools", () => {
     assert.deepEqual(s.jobs.map(j => [j.cron, j.trigger]), [['@event', { kind: 'channel', channel: 'C0TEST9', match: '^disk', bots: true }]])
     await s.call('schedule', { on_channel: { channel: 'C0TEST9', bots: false }, prompt: 'people only' })
     assert.deepEqual(s.jobs[1].trigger, { kind: 'channel', channel: 'C0TEST9', bots: false })
+  })
+  test('a channel job with a pinned read command stores at once for the owner, asks one card for a teammate, and refuses temp paths', async () => {
+    const a = { channel: 'C1', thread_ts: '5.5', on_channel: { channel: 'C0TEST9', match: '^ERROR' }, probe: { command: 'gh pr list', reads: ['/var/log/app.log'] }, prompt: 'triage it' }
+    const cards: [string, string, unknown][] = []
+    const owner = setup({ approve: async (t, d, i) => (cards.push([t, d, i]), true) })
+    owner.t.onTask(owner.task())
+    const ok = await owner.call('schedule', a)
+    assert.equal(ok.isError, undefined, ok.text)
+    assert.match(ok.text, /wakes on a post in channel C0TEST9.*runs gh pr list/)
+    assert.equal(cards.length, 0)
+    assert.deepEqual(owner.jobs[0].probe, { command: 'gh pr list', reads: ['/var/log/app.log'] })
+    assert.equal((await owner.call('schedule', { ...a, probe: { command: 'cat /tmp/alert.log' } })).isError, true)
+    const mate = setup({ approve: async (t, d, i) => (cards.push([t, d, i]), true) })
+    mate.t.onTask(mate.task({ fromOwner: false }))
+    assert.equal((await mate.call('schedule', a)).isError, undefined)
+    assert.equal(cards.length, 1)
+    assert.match(cards[0]![1], /gh pr list[\s\S]*C0TEST9/)
+    assert.equal(mate.jobs.length, 1)
+    assert.equal((await mate.call('tune_job', { channel: 'C1', thread_ts: '5.5', id: mate.jobs[0].id, command: 'gh issue list' })).isError, undefined)
+    assert.equal(cards.length, 2)
+    assert.match(cards[1]![1], /when a post matches/)
+    assert.doesNotMatch(cards[1]![1], /on its clock/)
+    const denied = setup({ approve: async () => false })
+    denied.t.onTask(denied.task({ fromOwner: false }))
+    assert.equal((await denied.call('schedule', a)).isError, true)
+    assert.deepEqual(denied.jobs, [])
   })
   test('a hook job keeps only the token hash, and shows the URL and the token once', async () => {
     const s = setup({ approve: async () => true })

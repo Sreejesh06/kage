@@ -185,6 +185,8 @@ describe('webhook jobs', () => {
     assert.equal(eventNeedsCard('mcp__kage__schedule', { hook: true }, 'owner'), false)
     assert.equal(eventNeedsCard('mcp__kage__schedule', { cron: '* * * * *' }, 'teammate'), false)
     assert.equal(eventNeedsCard('mcp__kage__schedule', { on_channel: { channel: 'CTEST9' } }, 'teammate'), true)
+    assert.equal(eventNeedsCard('mcp__kage__schedule', { on_channel: { channel: 'CTEST9' }, probe: { command: 'date' } }, 'teammate'), true)
+    assert.equal(eventNeedsCard('mcp__kage__schedule', { on_channel: { channel: 'CTEST9' }, probe: { command: 'date' } }, 'owner'), false)
     assert.equal(eventNeedsCard('mcp__kage__schedule', { on_channel: { channel: 'CTEST9' } }, 'owner'), false)
     assert.equal(eventNeedsCard('mcp__kage__reply', { hook: true }, 'teammate'), false)
   })
@@ -195,6 +197,7 @@ describe('a job trigger in one line, for kage schedule list', () => {
     const probe: Probe = { command: 'check.sh | grep TOTAL=', pins: {}, ignore: [], reads: [], writes: [] }
     assert.equal(triggerLine({ kind: 'probe', probe }), 'probe: check.sh | grep TOTAL=')
     assert.equal(triggerLine({ kind: 'channel', channel: 'CTEST1', match: 'fatal|error', bots: true }), 'watches CTEST1 for /fatal|error/, bots too')
+    assert.equal(triggerLine({ kind: 'channel', channel: 'CTEST1', match: 'fatal|error', bots: true, probe }), 'watches CTEST1 for /fatal|error/, bots too, probe: check.sh | grep TOTAL=')
     assert.equal(triggerLine({ kind: 'channel', channel: 'CTEST1', bots: false }), 'watches CTEST1, every post by a person')
     assert.equal(triggerLine({ kind: 'hook', tokenHash: 'abc' }), 'webhook')
   })

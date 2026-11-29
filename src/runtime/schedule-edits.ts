@@ -21,11 +21,11 @@ const patternMaxOf = (o: Host) => tripwireCfg(o.tripwires?.() ?? {}).patternMax
 
 function triggerOf(o: Host, j: NewJob, watch: boolean, event: boolean): Trigger | undefined | string {
   if (!j.probe) return j.trigger
-  if (watch || event) return 'a probe needs a clock schedule, not @reply or an event'
-  if (!j.recurring) return 'a probe job must recur: it only wakes on a change'
+  if (watch || (event && j.trigger?.kind !== 'channel')) return 'a probe needs a clock schedule or a channel watch, not @reply or a webhook'
+  if (!event && !j.recurring) return 'a probe job must recur: it only wakes on a change'
   const p = buildProbe(j.probe, patternMaxOf(o))
   if (typeof p === 'string') return p
-  return { kind: 'probe', probe: p }
+  return j.trigger?.kind === 'channel' ? { ...j.trigger, probe: p } : { kind: 'probe', probe: p }
 }
 
 export function add(o: Host, from: string, j: NewJob, now: number): string | undefined {
@@ -79,11 +79,15 @@ export function tune(o: Host, from: string, id: string, t: TuneArg, now: number)
   const setNeeds = () => { if (!needs) return; store.setNeeds(id, needs); const { missing: _, ...rest } = store.jobState(id); store.setJobState(id, rest) }
   if (!s) return `no ${needs && !Object.keys(probeChange).length ? '' : 'probe '}job ${id} in this thread`
   if (needs && !Object.keys(probeChange).length) { setNeeds(); return }
-  if (s.trigger?.kind !== 'probe') return `${id} is not a probe job`
-  const old = s.trigger.probe
+  const tr = s.trigger
+  if (tr?.kind === 'channel' && t.cron !== undefined) return `${id} wakes on a channel, not a cron`
+  if (tr?.kind !== 'probe' && !(tr?.kind === 'channel' && (tr.probe || t.command !== undefined))) return `${id} is not a probe job`
+  const old = tr.probe ?? { command: '', pins: {}, ignore: [], reads: [], writes: [] }
   const cron = t.cron ?? s.cron
-  try { parseCron(cron) } catch (e) { return (e as Error).message }
-  if (!nextRun(cron, new Date(now), RUNS_WITHIN)) return `${cron} never runs`
+  if (tr.kind === 'probe') {
+    try { parseCron(cron) } catch (e) { return (e as Error).message }
+    if (!nextRun(cron, new Date(now), RUNS_WITHIN)) return `${cron} never runs`
+  }
   const patternMax = patternMaxOf(o)
   for (const r of t.ignore ?? []) { const why = safePattern(r, patternMax); if (why) return `ignore ${why}` }
   const command = t.command?.trim() ?? old.command
@@ -92,7 +96,7 @@ export function tune(o: Host, from: string, id: string, t: TuneArg, now: number)
   const fresh = pin(command, next)
   const pins = t.command === undefined ? Object.fromEntries(Object.entries(fresh).map(([p, h]) => [p, old.pins[p] ?? h])) : fresh
   setNeeds()
-  store.tuneSchedule(id, cron, { kind: 'probe', probe: { ...next, pins } }, t.command !== undefined || t.ignore !== undefined)
+  store.tuneSchedule(id, cron, tr.kind === 'channel' ? { ...tr, probe: { ...next, pins } } : { kind: 'probe', probe: { ...next, pins } }, tr.kind === 'probe' && (t.command !== undefined || t.ignore !== undefined))
   log('tuned', id, 'for', s.key)
 }
 

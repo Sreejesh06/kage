@@ -30,7 +30,7 @@ const tick = (ms = 5) => new Promise(r => setTimeout(r, ms))
 const ID = '11111111-1111-4111-8111-111111111111'
 const signal = () => new AbortController().signal
 
-function setup(o: { saved?: Record<string, string>; transcript?: boolean; silent?: boolean; dmFails?: boolean; grants?: Record<string, string[]>; allows?: Record<string, string[]>; review?: boolean | { release: boolean; said?: 'run' | 'hold' }; holdDays?: number; onReview?: () => void; manager?: boolean; budgets?: Record<string, number>; models?: Record<string, string>; trusted?: string[]; deferred?: boolean; browser?: boolean; restartMs?: number; sandbox?: boolean | 'teammates'; onResult?: (key: string, total: number, resumed: boolean, tokens?: Tokens) => void; lean?: { model?: string; effort?: string; mcp: Record<string, unknown>; permissions?: Record<string, unknown> }; onMcp?: (q: unknown) => void; trustedPeople?: { ids: string[] }; ownerMemory?: string; commandOutput?: number } = {}) {
+function setup(o: { saved?: Record<string, string>; transcript?: boolean; silent?: boolean; dmFails?: boolean; grants?: Record<string, string[]>; allows?: Record<string, string[]>; review?: boolean | { release: boolean; said?: 'run' | 'hold' }; holdDays?: number; onReview?: () => void; manager?: boolean; schedules?: boolean; budgets?: Record<string, number>; models?: Record<string, string>; trusted?: string[]; deferred?: boolean; browser?: boolean; restartMs?: number; sandbox?: boolean | 'teammates'; onResult?: (key: string, total: number, resumed: boolean, tokens?: Tokens) => void; lean?: { model?: string; effort?: string; mcp: Record<string, unknown>; permissions?: Record<string, unknown> }; onMcp?: (q: unknown) => void; trustedPeople?: { ids: string[] }; ownerMemory?: string; commandOutput?: number } = {}) {
   const sdk = fakeSdk(o)
   const dropped: string[] = []
   const keysDropped: string[] = []
@@ -58,7 +58,7 @@ function setup(o: { saved?: Record<string, string>; transcript?: boolean; silent
   const s = sdkSessions({
     sdk: { query: sdk.query as any, createSdkMcpServer: (c => { servers.push(c); return createSdkMcpServer(c) }) as typeof createSdkMcpServer, tool },
     hub: () => d,
-    tools: (_key, send, approve, turn) => sessionTools({ title: 'Kage', owner: () => 'UOWNER', bot: slack as any, user: slack as any, botDm: () => 'DBOT', dir, ledgers: openLedgers(dir), send, memory: { own: '/own', owner: '/owner' }, approve, turn, ...o.browser && { browser: { call: async () => [], block: [] } },
+    tools: (_key, send, approve, turn) => sessionTools({ title: 'Kage', owner: () => 'UOWNER', bot: slack as any, user: slack as any, botDm: () => 'DBOT', dir, ledgers: openLedgers(dir), send, memory: { own: '/own', owner: '/owner' }, approve, turn, ...o.browser && { browser: { call: async () => [], block: [] } }, ...o.schedules && { schedules: { add: () => {}, remove: () => {}, list: () => [] } },
       ...o.manager && { kagelets: { list: () => '', manage: async (a, ask) => `yes: ${await ask!({ kagelet: a.name, tools: 'mcp__gmail__send', job: 'Mail the count.' })}` } } }),
     hasTranscript: () => o.transcript ?? false,
     ...o.trustedPeople && { trustedNow: (id: string) => o.trustedPeople!.ids.includes(id) },
@@ -1370,6 +1370,36 @@ describe('Kage sessions on the Agent SDK', () => {
     assert.equal((await use({ hook: true, prompt: 'p' })).behavior, 'allow')
     assert.equal((await use({ hook: true, prompt: 'p' })).behavior, 'deny')
     assert.equal((await use({ on_channel: { channel: 'C0TEST9' }, prompt: 'p' })).interrupt, true)
+  })
+  test("a teammate's channel watch with a probe posts one card showing the command, and the yes runs schedule with no second card", async () => {
+    const t = setup({ deferred: true, schedules: true })
+    t.d.task('C1:5.5', t.task({ fromOwner: false }), 0)
+    await tick()
+    const on_channel = { bots: true, match: '^ERROR', channel: 'C0TEST9' }
+    const probe = { reads: ['/var/log/app.log'], ignore: ['^ts='], command: 'gh pr list' }
+    const bad = { channel: 'C1', thread_ts: '5.5', on_channel, probe, prompt: '   ' }
+    assert.equal((await t.sdk.runs[0]!.options.canUseTool('mcp__kage__schedule', bad, { signal: signal() })).interrupt, true)
+    t.approvals.answer(t.idOf(t.posts[0]!), 'allow', Date.now())
+    assert.equal((await t.sdk.runs[0]!.options.canUseTool('mcp__kage__schedule', bad, { signal: signal() })).behavior, 'allow')
+    assert.equal(await callKage(t.sdk.runs[0]!, 'schedule', bad), 'the prompt is empty')
+    const input = { ...bad, prompt: 'triage' }
+    const first = await t.sdk.runs[0]!.options.canUseTool('mcp__kage__schedule', input, { signal: signal() })
+    assert.equal(first.interrupt, true)
+    assert.equal(t.posts.length, 2)
+    assert.match(t.posts[1]!, /command: gh pr list/)
+    const unapproved = callKage(t.sdk.runs[0]!, 'schedule', input)
+    assert.equal(await Promise.race([unapproved, tick(40).then(() => 'needed card')]), 'needed card')
+    t.s.runner.stop('C1:5.5')
+    await unapproved
+    t.d.task('C1:5.5', t.task({ fromOwner: false }), 1)
+    await tick()
+    t.approvals.answer(t.idOf(t.posts[1]!), 'allow', Date.now())
+    assert.equal((await t.sdk.runs.at(-1)!.options.canUseTool('mcp__kage__schedule', input, { signal: signal() })).behavior, 'allow')
+    const postsBefore = t.posts.length
+    const out = await Promise.race([callKage(t.sdk.runs.at(-1)!, 'schedule', input), tick(40).then(() => 'hung on second card')])
+    assert.match(out, /^Kage schedule [0-9a-f]{8} set/)
+    assert.equal(t.posts.length, postsBefore)
+    t.s.runner.stop('C1:5.5')
   })
   test('a stored yes is spent even when no turn is open', async () => {
     const t = setup({ deferred: true })
