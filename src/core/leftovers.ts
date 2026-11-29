@@ -55,3 +55,12 @@ export function elapsedSeconds(s: string): number {
   const m = t.match(/^(?:(\d+)-)?(?:(\d+):)?(\d+):(\d+)$/)
   return m ? Number(m[1] ?? 0) * 86_400 + Number(m[2] ?? 0) * 3600 + Number(m[3]) * 60 + Number(m[4]) : 0
 }
+
+export function procsFromPs(out: string, cwdGone: (pid: number) => boolean = () => false): Proc[] {
+  return out.split('\n').flatMap(l => {
+    const m = l.trim().match(/^(\d+)\s+([\d.]+)\s+(\S+)\s+(.*)$/)
+    if (!m) return []
+    const pid = Number(m[1])
+    return [{ pid, cpu: Number(m[2]), ageSec: elapsedSeconds(m[3]!), cwdGone: cwdGone(pid), command: m[4]! }]
+  })
+}

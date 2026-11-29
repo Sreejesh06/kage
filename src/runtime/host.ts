@@ -1,24 +1,34 @@
 import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { readdir, readFile, readlink, statfs } from 'node:fs/promises'
-import { cpus, homedir, hostname, loadavg, totalmem } from 'node:os'
+import { readdir, readFile, readlink, stat, statfs } from 'node:fs/promises'
+import { cpus, homedir, hostname, loadavg, totalmem, userInfo } from 'node:os'
 import { promisify } from 'node:util'
-import { hostSnapshot, type Counter, type Gauge, type HostSnapshot, type ProcessIdentity, type Probe, type Reading } from '../core/host.ts'
+import { hostSnapshot, type Counter, type Gauge, type HostSnapshot, type Metric, type ProcessIdentity, type Probe, type Reading } from '../core/host.ts'
 import { diskstatsBytes, meminfo, psiLevel, swapBytes } from '../core/host-linux.ts'
-import { ioregBytes, kernBoot, macPressure, swapUsage, vmStat } from '../core/host-mac.ts'
+import { ioregBytes, kernBoot, macPressure, swapUsage, topFootprints, vmStat } from '../core/host-mac.ts'
+import { cwdsFromLsof, procsFromPs, type Proc } from '../core/leftovers.ts'
 
-const PROBE_TIMEOUT_MS = 2000
-const OUTPUT_LIMIT = 4 << 20
+const PROBE_TIMEOUT_MS = 4000
+const USER_PROC_TIMEOUT_MS = 10_000
+const OUTPUT_LIMIT = 8 << 20
 const TOP_PROCESSES = 20
 const MAC_DATA_VOLUME = '/System/Volumes/Data'
 
-const CHILD_ENV = Object.fromEntries(Object.entries({ PATH: process.env.PATH, TZ: process.env.TZ, LC_ALL: 'C' }).filter(([, v]) => v !== undefined))
+const CHILD_ENV = Object.fromEntries(Object.entries({
+  PATH: process.env.PATH, TZ: process.env.TZ, LANG: 'C',
+  ...(process.platform === 'darwin' ? { LC_CTYPE: 'UTF-8' } : {}),
+}).filter(([, v]) => v !== undefined))
 
 type Found = { gauges: Reading['gauges']; counters: Reading['counters']; missing: Reading['missing'] }
 type Source = { name: string; read: (f: Found) => Promise<void> }
 
-const exec = (cmd: string, args: string[]) => promisify(execFile)(cmd, args, { timeout: PROBE_TIMEOUT_MS, maxBuffer: OUTPUT_LIMIT, encoding: 'utf8', env: CHILD_ENV }).then(r => r.stdout)
-const withTimeout = <T>(p: Promise<T>) => Promise.race([p, new Promise<never>((_, no) => setTimeout(() => no(new Error(`timed out after ${PROBE_TIMEOUT_MS} ms`)), PROBE_TIMEOUT_MS).unref())])
+const exec = (cmd: string, args: string[], timeout = PROBE_TIMEOUT_MS) => promisify(execFile)(cmd, args, { timeout, maxBuffer: OUTPUT_LIMIT, encoding: 'utf8', env: CHILD_ENV }).then(r => r.stdout)
+const execOrEmpty = (cmd: string, args: string[], timeout: number) => exec(cmd, args, timeout).catch(() => '')
+function withTimeout<T>(p: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<never>((_, no) => { timer = setTimeout(() => no(new Error(`timed out after ${PROBE_TIMEOUT_MS} ms`)), PROBE_TIMEOUT_MS); timer.unref() })
+  return Promise.race([p, timeout]).finally(() => clearTimeout(timer))
+}
 const file = (path: string) => withTimeout(readFile(path, 'utf8'))
 
 function put(f: Found, g: Gauge, value: number | undefined, unit: 'bytes' | 'level', source: string, why: string) {
@@ -110,26 +120,55 @@ async function freeDisk(f: Found, path: string) {
 
 const boot = async () => process.platform === 'darwin' ? kernBoot(await exec('sysctl', ['-n', 'kern.boottime'])) : (await file('/proc/sys/kernel/random/boot_id')).trim()
 
-export function parsePs(text: string): ProcessIdentity[] {
+function footprintOf(pid: number, footprints: Map<number, number> | string | undefined): Metric {
+  if (footprints === undefined) return { missing: 'ps reports resident bytes only', source: 'ps rss' }
+  if (typeof footprints === 'string') return { missing: footprints, source: 'top mem' }
+  const bytes = footprints.get(pid)
+  return bytes === undefined ? { missing: 'not in top sample', source: 'top mem' } : { value: bytes, unit: 'bytes', source: 'top mem' }
+}
+
+export function parsePs(text: string, footprints?: Map<number, number> | string): ProcessIdentity[] {
   return text.split('\n').flatMap(l => {
     const m = l.match(/^\s*(\d+)\s+(\d+)\s+(\w{3} \w{3}\s+\d+ \d\d:\d\d:\d\d \d{4})\s+(.*)$/)
     if (!m) return []
-    const started = new Date(m[3]!.replace(/^\w{3} /, ''))
-    return [{ pid: Number(m[1]), startedAt: Number.isNaN(started.getTime()) ? m[3]! : started.toISOString(), residentBytes: Number(m[2]) * 1024, footprint: { missing: 'ps reports resident bytes only', source: 'ps rss' }, command: m[4]!.slice(0, 200) }]
-  }).sort((a, b) => b.residentBytes - a.residentBytes).slice(0, TOP_PROCESSES)
+    const pid = Number(m[1]), started = new Date(m[3]!.replace(/^\w{3} /, ''))
+    return [{ pid, startedAt: Number.isNaN(started.getTime()) ? m[3]! : started.toISOString(), residentBytes: Number(m[2]) * 1024, footprint: footprintOf(pid, footprints), command: m[4]!.slice(0, 200) }]
+  }).sort((a, b) => (b.footprint.value ?? b.residentBytes) - (a.footprint.value ?? a.residentBytes) || b.residentBytes - a.residentBytes).slice(0, TOP_PROCESSES)
+}
+
+const pathMissing = (path: string) => withTimeout(stat(path)).then(() => false, (e: NodeJS.ErrnoException) => e.code === 'ENOENT')
+const procCwdDeleted = (pid: number) => withTimeout(readlink(`/proc/${pid}/cwd`)).then(t => t.endsWith(' (deleted)'), () => false)
+
+export async function userProcesses(): Promise<Proc[]> {
+  const uid = String(userInfo().uid)
+  const [lsofOut, psOut] = await Promise.all([
+    process.platform === 'darwin' ? execOrEmpty('lsof', ['-a', '-d', 'cwd', '-u', uid, '-Fpn'], USER_PROC_TIMEOUT_MS) : undefined,
+    execOrEmpty('ps', ['-o', 'pid=,pcpu=,etime=,args=', '-u', uid], USER_PROC_TIMEOUT_MS),
+  ])
+  if (lsofOut !== undefined) {
+    const cwds = cwdsFromLsof(lsofOut)
+    const gone = new Set((await Promise.all([...new Set(cwds.values())].map(async d => await pathMissing(d) ? [d] : []))).flat())
+    return procsFromPs(psOut, pid => { const d = cwds.get(pid); return d !== undefined && gone.has(d) })
+  }
+  const rows = procsFromPs(psOut)
+  return Promise.all(rows.map(async p => ({ ...p, cwdGone: await procCwdDeleted(p.pid) })))
 }
 
 async function read(): Promise<Reading> {
   const f: Found = { gauges: {}, counters: {}, missing: {} }
   const volume = dataVolume()
-  let processes: ProcessIdentity[] = [], bootId: string | undefined
+  let psText: string | undefined, topMap: Map<number, number> | undefined, bootId: string | undefined
   const extra: Source[] = [
     { name: 'statfs', read: g => freeDisk(g, volume) },
-    { name: 'ps', read: async () => { processes = parsePs(await exec('ps', ['-A', '-o', 'pid=,rss=,lstart=,comm='])) } },
+    { name: 'ps', read: async () => { psText = await exec('ps', ['-A', '-o', 'pid=,rss=,lstart=,comm=']) } },
+    ...process.platform === 'darwin' ? [{ name: 'top', read: async () => { topMap = topFootprints(await exec('top', ['-l', '1', '-s', '0', '-stats', 'pid,mem'])) } }] : [],
     { name: 'boot', read: async () => { bootId = await boot() } },
   ]
   const own = process.platform === 'darwin' ? mac : process.platform === 'linux' ? linux : []
   const probes = await Promise.all([...shared, ...own, ...extra].map(s => runSource(s, f)))
+  const topProbe = probes.find(p => p.name === 'top')
+  const footprints = !topProbe ? undefined : !topProbe.ok ? `top: ${topProbe.error}` : topMap ?? 'unreadable top output'
+  const processes = psText === undefined ? [] : parsePs(psText, footprints)
   if (!own.length) for (const g of ['availableRam', 'compressedRam', 'osPressure', 'swapUsed'] as const) f.gauges[g] = { missing: `${process.platform} is not supported yet`, unsupported: true, source: 'none' }
   return { host: hostname(), boot: bootId, wallMs: Date.now(), monoMs: performance.now(), dataVolume: volume, gauges: { ...f.gauges }, counters: { ...f.counters }, missing: { ...f.missing }, processes, probes }
 }

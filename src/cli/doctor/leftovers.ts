@@ -1,29 +1,12 @@
 import { execFile } from 'node:child_process'
-import { existsSync, readlinkSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { homedir, userInfo } from 'node:os'
 import { promisify } from 'node:util'
-import { cwdsFromLsof, elapsedSeconds, leftoverLines, startedAt, type Container, type Proc } from '../../core/leftovers.ts'
+import { leftoverLines, startedAt, type Container } from '../../core/leftovers.ts'
+import { userProcesses } from '../../runtime/host.ts'
 import type { Group } from './context.ts'
 
 const run = (cmd: string, args: string[], timeout = 5000) => promisify(execFile)(cmd, args, { timeout, encoding: 'utf8', maxBuffer: 8 << 20 }).then(r => r.stdout, () => '')
-
-const cwdsOnMac = async (uid: number) => cwdsFromLsof(await run('lsof', ['-a', '-d', 'cwd', '-u', String(uid), '-Fpn'], 10_000))
-
-function cwdGone(pid: number, mac: Map<number, string> | undefined): boolean {
-  if (mac) { const cwd = mac.get(pid); return !!cwd && !existsSync(cwd) }
-  try { return readlinkSync(`/proc/${pid}/cwd`).endsWith(' (deleted)') } catch { return false }
-}
-
-async function processes(): Promise<Proc[]> {
-  const uid = userInfo().uid
-  const [mac, out] = await Promise.all([process.platform === 'darwin' ? cwdsOnMac(uid) : undefined, run('ps', ['-o', 'pid=,pcpu=,etime=,args=', '-u', String(uid)], 10_000)])
-  return out.split('\n').flatMap(l => {
-    const m = l.trim().match(/^(\d+)\s+([\d.]+)\s+(\S+)\s+(.*)$/)
-    if (!m) return []
-    const pid = Number(m[1])
-    return [{ pid, cpu: Number(m[2]), ageSec: elapsedSeconds(m[3]!), cwdGone: cwdGone(pid, mac), command: m[4]! }]
-  })
-}
 
 async function containers(now: number): Promise<Container[]> {
   const podmanUsed = existsSync(userInfo().uid === 0 ? '/var/lib/containers/storage' : `${homedir()}/.local/share/containers/storage`)
@@ -41,6 +24,6 @@ async function containers(now: number): Promise<Container[]> {
 }
 
 export const leftovers: Group = async () => {
-  const [procs, boxes] = await Promise.all([processes(), containers(Date.now())])
+  const [procs, boxes] = await Promise.all([userProcesses(), containers(Date.now())])
   return leftoverLines(procs, boxes, [process.pid, process.ppid])
 }

@@ -1,6 +1,6 @@
 import { OS_PRESSURE } from './host.ts'
 
-const UNIT: Record<string, number> = { K: 1024, M: 1024 ** 2, G: 1024 ** 3, T: 1024 ** 4 }
+const UNIT: Record<string, number> = { B: 1, K: 1024, M: 1024 ** 2, G: 1024 ** 3, T: 1024 ** 4 }
 const KERN_PRESSURE: Record<string, number> = { '1': OS_PRESSURE.normal, '2': OS_PRESSURE.warn, '4': OS_PRESSURE.critical }
 
 const pages = (text: string, label: string) => {
@@ -19,8 +19,8 @@ export function vmStat(text: string): { availableBytes: number; compressedBytes:
 }
 
 export function swapUsage(text: string): number | undefined {
-  const m = /used = ([\d.]+)([KMGT])/.exec(text)
-  return m ? Number(m[1]) * UNIT[m[2]!]! : undefined
+  const m = /used = (\d+(?:\.\d+)?)([BKMGT])/.exec(text)
+  return m ? Math.round(Number(m[1]) * UNIT[m[2]!]!) : undefined
 }
 
 export const macPressure = (text: string): number | undefined => KERN_PRESSURE[text.trim()]
@@ -31,3 +31,15 @@ export function ioregBytes(text: string): { read: number; write: number } | unde
 }
 
 export const kernBoot = (text: string): string | undefined => /sec = (\d+)/.exec(text)?.[1]
+
+export function topFootprints(text: string): Map<number, number> | undefined {
+  const lines = text.split('\n')
+  const header = lines.findIndex(l => /^\s*PID\s+MEM\s*$/.test(l))
+  if (header < 0) return undefined
+  const out = new Map<number, number>()
+  for (const line of lines.slice(header + 1)) {
+    const m = /^\s*(\d+)[-+*]?\s+(\d+(?:\.\d+)?)([BKMGT])[-+*]?\s*$/.exec(line)
+    if (m) out.set(Number(m[1]), Math.round(Number(m[2]) * UNIT[m[3]!]!))
+  }
+  return out.size ? out : undefined
+}

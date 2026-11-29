@@ -38,6 +38,7 @@ export const OS_PRESSURE = { normal: 0, warn: 1, critical: 2 } as const
 const GAUGES: Gauge[] = ['totalRam', 'availableRam', 'compressedRam', 'osPressure', 'swapUsed', 'load1', 'logicalCpus', 'freeDisk']
 const RATES: [RateName, Counter][] = [['swapInRate', 'swapIn'], ['swapOutRate', 'swapOut'], ['diskReadRate', 'diskRead'], ['diskWriteRate', 'diskWrite']]
 const MiB = 1024 ** 2
+const GiB = 1024 ** 3
 const PAGING_ELEVATED = 1 * MiB
 const CPU_ELEVATED = 90
 const RAM_CRITICAL_SHARE = 0.05
@@ -110,4 +111,26 @@ export function hostSnapshot(prev: Reading | undefined, cur: Reading, collection
     status: status(metrics), pressure: pressure(metrics), metrics,
     processes: cur.processes, probes: cur.probes, collectionMs,
   }
+}
+
+export const formatBytes = (n: number): string => n >= GiB ? `${(n / GiB).toFixed(1)} GiB` : `${Math.round(n / MiB)} MiB`
+
+export function processLines(processes: ProcessIdentity[], limit = 5): string[] {
+  const rows = processes.slice(0, limit)
+  if (!rows.length) return []
+  if (!rows.some(p => p.footprint.value !== undefined)) {
+    return [
+      '  Most resident memory',
+      '   RESIDENT      PID  COMMAND',
+      ...rows.map(p => `  ${formatBytes(p.residentBytes).padStart(9)}  ${String(p.pid).padStart(7)}  ${p.command.slice(0, 80)}`),
+    ]
+  }
+  return [
+    '  Most physical footprint',
+    '  FOOTPRINT   RESIDENT      PID  COMMAND',
+    ...rows.map(p => {
+      const foot = p.footprint.value === undefined ? 'n/a' : formatBytes(p.footprint.value)
+      return `  ${foot.padStart(9)}  ${formatBytes(p.residentBytes).padStart(9)}  ${String(p.pid).padStart(7)}  ${p.command.slice(0, 80)}`
+    }),
+  ]
 }
